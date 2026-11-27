@@ -48,7 +48,7 @@ function checkBudget(svg) {
   assert(!/N\.A\.|暂无|--|—/.test(svg), '不留占位符');
 }
 
-test('weekly card', async () => {
+test('weekly card', async (t) => {
   // ── 正常一周（周三 21:00，第 3 列 = 今天）───────────────────────────────
   const now = at(2026, 11, 18)
   const data = { place: '合肥', air: { aqi: 53, pm25: 37.4 }, days: FORECAST_MIDWEEK }
@@ -211,6 +211,9 @@ test('weekly card', async () => {
   assert(tool.name === 'weather_card', '工具名不变');
   assert(tool.parameters.properties.period.enum.join('/') === 'day/week', 'period 只有 day / week');
   // 默认源（stub 只给 3 天）→ 周卡路径应自己再试一次 open-meteo，拿到 7 天
+  // 工具没有 now 入参，下面这段接线断言依赖「今天」：用假时钟钉在 2026-11-18（第 47 周），
+  // 否则过了这一周就挂（2026-11-26 实测：真实日期到第 48 周，断言仍是第 47 周）。
+  t.mock.timers.enable({ apis: ['Date'], now: at(2026, 11, 18).getTime() });
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const text = String(url);
@@ -246,6 +249,7 @@ test('weekly card', async () => {
   const dayOut = await tool.execute({ city: '芜湖' });
   const fallbackOut = await tool.execute({ city: '芜湖', period: 'week' });
   globalThis.fetch = realFetch;
+  t.mock.timers.reset();
   const dayFile = dayOut.text.match(/：(.+?\.svg)/)[1];
   const weekFile = fallbackOut.text.match(/：(.+?\.svg)/)[1];
   assert(existsSync(dayFile) && existsSync(weekFile), '两张卡都落盘了');
