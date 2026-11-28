@@ -7,7 +7,7 @@
 <p align="center"><sub>dsh-whale-care · 教 agent 真正关心一个人</sub></p>
 
 <p align="center">
-  <img alt="repo 0.7.1" src="https://img.shields.io/badge/repo-0.7.1-2E5FD0?style=flat-square"> <img alt="free · 无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="dsh 0.1.2 ~ 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
+  <img alt="repo 0.7.1" src="https://img.shields.io/badge/repo-0.7.2-2E5FD0?style=flat-square"> <img alt="free · 无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="dsh 0.1.2 ~ 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
 
 <p align="center"><b>English</b> · <a href="README.en.md">README.en.md</a></p>
@@ -49,7 +49,7 @@ dsh plugin --profile web add dsh-whale-care
 | 运行方式 | 能用什么 | 提醒会自己响吗 |
 | --- | --- | --- |
 | 只有 dsh | 八个工具全都能用 | 不会，只在 agent 醒来时顺带检查 |
-| dsh + QQ | 八个工具，要加白名单 | 会，每 30 秒查提醒、07:00 / 18:00 查预警 |
+| dsh + QQ | 八个工具，要加白名单 | 会：每 30 秒查提醒、07:00 / 18:00 查预警、早上按 `careTime` / 作息发一条关心 |
 
 ## 看它怎么说
 <img src="assets/screenshot-compare.png" width="664" alt="同一天气，两种说法">
@@ -136,8 +136,8 @@ dsh plugin --profile web add dsh-whale-care
 | `commute` | `walk` / `bike` / `transit` / `drive` / `none` |
 | `hasUmbrella` | 是否随身带伞 |
 | `notes` | 健康备注，如「有鼻炎」 |
-| `dailyCare` | 每天早上那条主动关心，`false` 关掉 |
-| `careTime` | 固定时刻 `HH:MM`；不设就跟作息自适应 |
+| `dailyCare` | 每天早上那条主动关心，`false` 关掉（由宿主定时器读取执行，插件本身不定时） |
+| `careTime` | 固定时刻 `HH:MM`；不设就跟作息自适应（同上，由宿主定时器读取执行） |
 
 出差另有两个字段：`travelCity`（优先用它查天气）、`travelUntil`（用到哪天，次日自动回退）。出差期间会临时按出差城市名解析（自定义坐标是「家」的，不跟过去）。
 
@@ -189,9 +189,11 @@ dsh plugin --profile web add dsh-whale-care
 {
   "provider": "openmeteo",
   "fallback": ["wttr"],
-  "customModule": "/opt/weather/my-provider.mjs"
+  "customModule": "$DSH_HOME/whale-weather/providers/my-provider.mjs"
 }
 ```
+
+自定义模块**必须**放在 `$DSH_HOME/whale-weather/providers/` 目录内（`customModule` 只允许指向该目录里的文件，按 realpath 校验）——避免把「偏好目录可写」放大成任意本地代码执行。
 
 自定义源只要返回统一结构（见 `lib/providers.js` 头注释）：
 
@@ -260,7 +262,7 @@ export async function fetchWeather(city, { days = 3 } = {}) {
 
 情绪：`weather_mood` 把「今天怎么样」变成可回看的趋势，`action=log` 打分 1~5（1=很差，5=很好），`action=list` 最近 10 条，`action=trend` 最近 N 天均分；存 `mood.json`，最多 500 条。
 
-每日关心：宿主可以每天早上替你发一条 `weather_care`，开关是 `dailyCare`、时刻是 `careTime`；不设就跟作息自适应。
+每日关心：**插件只负责存这两个字段，发不发、几点发由宿主决定。** 接了 qq-bridge（或自己的定时器）时，宿主每天早上读 `profile.json` 的 `dailyCare` / `careTime`，按固定时刻或作息窗口调用 `weather_care`；只有 dsh、没有定时器时不会主动推送，只会在 agent 醒来时顺带检查。
 
 ## 接入 QQ
 只有想让 agent 在 QQ 上说话时才需要这一步；只用 dsh 可以跳过整节。
@@ -320,7 +322,7 @@ lib/festivals.js   节日 / 节气表（2026–2027）；lib/mood.js 情绪记�
 lib/card.js        天气卡 SVG（720×980）
 lib/index.js       dsh 适配：只做接线；lib/tools/*.js 八个工具各一个文件
 scripts/           demo.mjs 演示脚本；render-readme-assets.mjs 渲染 README 四张图
-test/*.test.js     node --test 单测（17 个文件）
+test/*.test.js     node --test 单测（只跑本地、离线；无内建定时器）
 ```
 
 <details>
@@ -335,7 +337,7 @@ test/*.test.js     node --test 单测（17 个文件）
 - [x] 极端天气预警八类
 - [x] 可切换天气源（wttr / openmeteo / 自定义）
 - [x] 穿衣建议（按温度带分白天 / 早晚）
-- [x] 每日主动关心（可开关、跟随作息）
+- [x] 每日主动关心（可开关、跟随作息；由宿主定时器触发）
 - [x] 可选的用户印象接入
 - [x] 上架 awesome-dsh-plugin 插件市场
 - [x] 一次性 / 每年提醒（生日与纪念日）+ 逐小时降雨峰值

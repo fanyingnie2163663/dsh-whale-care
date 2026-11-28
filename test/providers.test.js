@@ -11,17 +11,18 @@ import path from 'node:path';
 
 const home = mkdtempSync(path.join(os.tmpdir(), 'whale-prov-'));
 process.env.DSH_HOME = home;
-mkdirSync(path.join(home, 'whale-weather'), { recursive: true });
+mkdirSync(path.join(home, 'whale-weather', 'providers'), { recursive: true });
 
 const cfgPath = path.join(home, 'whale-weather', 'config.json');
 const writeCfg = (cfg) => writeFileSync(cfgPath, JSON.stringify(cfg), { mode: 0o600 });
 
-const goodPath = path.join(home, 'good.mjs');
+const modulesDir = path.join(home, 'whale-weather', 'providers');
+const goodPath = path.join(modulesDir, 'good.mjs');
 writeFileSync(
   goodPath,
   "export async function fetchWeather(city) { return { place: city, now: { temp: 20, desc: '晴' }, days: [{ min: 10, max: 20, desc: '晴', rain: 0, wind: 5 }] }; }\n",
 );
-const badPath = path.join(home, 'bad.mjs');
+const badPath = path.join(modulesDir, 'bad.mjs');
 writeFileSync(badPath, 'export async function fetchWeather() { return {}; }\n');
 
 const { fetchWeather, listProviders } = await import('../lib/providers.js');
@@ -58,8 +59,41 @@ try { await fetchWeather('Z'); } catch (e) { msg2 = e.message; }
 assert(/customModule|custom/i.test(msg2), 'provider=custom 缺模块时给出可读错误');
 delete process.env.DSH_WEATHER_PROVIDER;
 
+// 5) 自定义模块放在数据目录外 → 拒绝（配置面不能变成任意代码执行）
+const outsidePath = path.join(home, 'outside.mjs');
+writeFileSync(outsidePath, "export async function fetchWeather(city) { return { place: city, now: { temp: 1, desc: '晴' }, days: [] }; }\n");
+writeCfg({ provider: 'custom', customModule: outsidePath, fallback: [] });
+let msg3 = '';
+try { await fetchWeather('W'); } catch (e) { msg3 = e.message; }
+assert(/必须放在/.test(msg3), '数据目录外的自定义模块被拒绝');
+
+// 6) 取数有总预算：provider 挂起时不会无限阻塞
+process.env.DSH_WEATHER_TIMEOUT_MS = '80';
+process.env.DSH_WEATHER_TOTAL_TIMEOUT_MS = '200';
+const hangPath = path.join(modulesDir, 'hang.mjs');
+writeFileSync(hangPath, 'export async function fetchWeather() { return new Promise(() => {}); }\n');
+writeCfg({ provider: 'custom', customModule: hangPath, fallback: [] });
+const started = Date.now();
+let msg4 = '';
+try { await fetchWeather('H'); } catch (e) { msg4 = e.message; }
+const elapsed = Date.now() - started;
+assert(/超时|失败/.test(msg4), '挂起的源会被超时打断并汇总失败');
+assert(elapsed < 2000, '挂起源在预算内返回（实测 ' + elapsed + 'ms）');
+
+// 7) 瞬时失败重试一次后成功
+delete process.env.DSH_WEATHER_TIMEOUT_MS;
+delete process.env.DSH_WEATHER_TOTAL_TIMEOUT_MS;
+const retryPath = path.join(modulesDir, 'retry.mjs');
+writeFileSync(
+  retryPath,
+  'export async function fetchWeather(city) {\n  globalThis.__whaleRetry = (globalThis.__whaleRetry || 0) + 1;\n  if (globalThis.__whaleRetry === 1) throw new Error("瞬时网络错误");\n  return { place: city, now: { temp: 20, desc: "晴" }, days: [] };\n}\n',
+);
+writeCfg({ provider: 'custom', customModule: retryPath, fallback: [] });
+const retried = await fetchWeather('R');
+assert(retried.provider === 'custom' && globalThis.__whaleRetry === 2, '瞬时失败重试一次后成功');
+
 try { rmSync(home, { recursive: true, force: true }); } catch {}
 delete process.env.DSH_HOME;
 
-  nodeAssert.equal(total(), 7, '断言总数 7')
+  nodeAssert.equal(total(), 11, '断言总数 11')
 })

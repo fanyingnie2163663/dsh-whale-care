@@ -10,7 +10,7 @@ import process from 'node:process';
 // 用系统临时目录，别在仓库里留 tmp-dsh-test/（以前会）
 process.env.DSH_HOME = path.join(os.tmpdir(), `dsh-whale-care-test-${process.pid}`);
 const R = await import('../lib/reminders.js');
-const { addReminder, loadReminders, saveReminders, dueReminders, evaluateWeatherReminder, describeReminder } = R;
+const { addReminder, loadReminders, saveReminders, dueReminders, evaluateWeatherReminder, describeReminder, planDueReminders } = R;
 
 const at = (h, m, day = 30) => new Date(2026, 9, day, h, m);
 
@@ -58,6 +58,9 @@ assert(!notMatch.matched, '阈值 90% 时不应命中');
 let badDays = '';
 try { await addReminder({ label: 'x', time: '08:00', days: [0] }); } catch (e) { badDays = e.message; }
 assert(/1~7/.test(badDays), 'days=[0] 抛错（1=周一 … 7=周日）');
+let emptyDays = '';
+try { await addReminder({ label: 'x', time: '08:00', days: [] }); } catch (e) { emptyDays = e.message; }
+assert(/空数组/.test(emptyDays), 'days=[] 抛错（不会被静默当成每天）');
 const sunday = await addReminder({ label: '周日提醒', time: '09:00', days: [7] });
 assert(Array.isArray(sunday.days) && sunday.days.length === 1 && sunday.days[0] === 7, 'days=[7] 存成周日');
 
@@ -76,6 +79,12 @@ assert(dueReminders([once], on(2026, 12, 25, 9, 5)).length === 1, '12-25 09:05 �
 assert(dueReminders([once], on(2026, 12, 26, 9, 5)).length === 0, '12-26 不再触发一次性提醒');
 assert(dueReminders([once], on(2026, 12, 25, 8, 0)).length === 0, '12-25 08:00 未到点不触发');
 assert(describeReminder(once).includes('2026-12-25 一次'), '一次性提醒的列表文案带日期');
+
+const leapYearly = await addReminder({ label: '闰日纪念', time: '08:00', yearly: '02-29' });
+assert(dueReminders([leapYearly], on(2028, 2, 29, 8, 1)).length === 1, '闰年 02-29 当天触发');
+assert(dueReminders([leapYearly], on(2027, 2, 28, 8, 1)).length === 1, '平年按 02-28 触发');
+assert(dueReminders([leapYearly], on(2027, 3, 1, 8, 1)).length === 0, '平年 03-01 不再补触发');
+assert(R.remindersForDay([leapYearly], on(2027, 2, 28, 7, 0)).length === 1, '平年 02-28 进「今日预告」');
 
 const yearly = await addReminder({ label: '妈妈生日', time: '08:00', yearly: '11-20' });
 assert(dueReminders([yearly], on(2026, 11, 20, 8, 1)).length === 1, '每年 11-20 应触发');
@@ -106,8 +115,41 @@ assert(xmas.length === 4, `12-25 当天 4 条提醒都应进预告（实际 ${xm
 const ordinary = R.remindersForDay(dayList, on(2026, 12, 24, 7, 0));
 assert(ordinary.length === 1 && ordinary[0].id === 'd', '12-24 只预告每天那条');
 
+// ── P1（2026-11-28 审查）：天气取不到时不能把提醒标记成「今天已发」──────────
+// 回归：fetch 抛错 / 没设城市 → 天气提醒保持未消费，下一次 due（补发窗口内）还会返回。
+await R.saveReminders([]);
+const umbrella = await addReminder({ label: '带伞', time: '08:00', intent: 'weather', weather: { type: 'rain', threshold: 40 } });
+const pills = await addReminder({ label: '吃药', time: '08:00', intent: 'text' });
+const dueNow = dueReminders(await loadReminders(), at(8, 5));
+const planNoData = planDueReminders(dueNow, { data: null });
+assert(planNoData.pendingIds.includes(umbrella.id), '取不到天气：天气提醒进 pending');
+assert(!planNoData.consumedIds.includes(umbrella.id), '取不到天气：天气提醒不被消费');
+assert(planNoData.consumedIds.includes(pills.id), '文本提醒不受影响，照常消费');
+assert(planNoData.lines.length === 1 && planNoData.lines[0].includes('吃药'), '只有文本提醒进了输出');
+
+// 模拟工具层：只把 consumedIds 写回 lastFiredDate，再确认下一次 due 还能拿到天气提醒
+const stored = await loadReminders();
+const consumed = new Set(planNoData.consumedIds);
+for (const it of stored) if (consumed.has(it.id)) it.lastFiredDate = R.todayKey(at(8, 5));
+await saveReminders(stored);
+assert(dueReminders(await loadReminders(), at(8, 6)).some((it) => it.id === umbrella.id), '未消费的天气提醒下一次 due 仍会返回');
+
+// 取到数据后：正常命中并消费
+const planHit = planDueReminders(dueNow, { data: { days: [{ rain: 78, wind: 12, max: 20, min: 10 }, { rain: 10, wind: 8, max: 13, min: 6 }], air: { aqi: 72 } } });
+assert(planHit.lines.some((line) => line.includes('78%')), '取到数据后天气提醒正常命中');
+assert(planHit.consumedIds.includes(umbrella.id), '成功评估后天气提醒被消费');
+
+// ── P2（2026-11-28 审查）：并发 add 不丢更新 ─────────────────────────
+await R.saveReminders([]);
+const [c1, c2] = await Promise.all([
+  addReminder({ label: '并发 A', time: '09:00' }),
+  addReminder({ label: '并发 B', time: '09:30' }),
+]);
+const both = await loadReminders();
+assert(both.length === 2 && both.some((it) => it.id === c1.id) && both.some((it) => it.id === c2.id), '并发两条 add 都保留');
+
 console.log('\n提醒列表：');
 for (const it of await loadReminders()) console.log(' -', describeReminder(it));
 
-  nodeAssert.equal(total(), 28, '断言总数 28')
+  nodeAssert.equal(total(), 41, '断言总数 41')
 })

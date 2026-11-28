@@ -10,9 +10,9 @@ import { makeChecker } from './harness.js'
 // 只缺一两个字段时会把 "undefined°C"、"undefined现在" 发出去。天气接口偶尔就是会残缺，
 // 尤其是桥接直发路径，抛错会让当天那条关心直接消失。
 import { buildCareBrief } from '../lib/care.js';
-import { formatDetailed } from '../lib/weather.js';
+import { formatDetailed, numOrNull } from '../lib/weather.js';
 import { formatAlert } from '../lib/alerts.js';
-import { describeReminder } from '../lib/reminders.js';
+import { describeReminder, evaluateWeatherReminder } from '../lib/reminders.js';
 import * as W from '../lib/weekly.js';
 import * as US from '../lib/usage.js';
 import { clampDays, dailyAqiFromHourly } from '../lib/openmeteo.js';
@@ -294,4 +294,27 @@ const day = (md, max, min, extra = {}) => ({ label: md, date: md, min, max, desc
     + ' · 空气最差 AQI ' + r.weather.extremes.worstAir.value + '（' + r.weather.extremes.worstAir.weekday + '）')
 
   nodeAssert.equal(week.total(), 67, '周卡断言总数 67')
+})
+
+test('null semantics', async () => {
+  const n = makeChecker()
+
+  // numOrNull：缺数据就是 null，真实 0 保留（2026-11-28 审查 P2）
+  n.ok(numOrNull(null) === null, '缺失 → null')
+  n.ok(numOrNull('') === null && numOrNull('abc') === null, '空串/非数字 → null')
+  n.ok(numOrNull(0) === 0 && numOrNull('0') === 0, '真实 0 保留')
+
+  // 缺温度不再伪装成 0°C
+  const brief = buildCareBrief({ place: '某地', days: [{ min: null, max: null, desc: '晴', rain: null, wind: null }] }, {})
+  n.ok(!/0°C/.test(brief) && !/undefined|null|NaN/.test(brief), '缺温度不产出 0°C / undefined：' + brief)
+
+  // 缺 min / 降雨 / 风力时给「?」，不写 0
+  const text = formatDetailed({ place: '某地', now: { temp: 20 }, days: [{ min: null, max: 22, rain: null, wind: null }] })
+  n.ok(text.includes('?~22°C') && !/0%|0km\/h|NaN|undefined|null/.test(text), '缺 min/降雨/风不写成 0：' + text)
+
+  // 天气提醒：缺今天最高温时不算「降温」
+  const noDrop = evaluateWeatherReminder({ label: '加衣', weather: { type: 'tempDrop', threshold: 5 } }, { days: [{ max: null, min: null }, { max: 10, min: 5 }] })
+  n.ok(noDrop.matched === false, '缺今天最高温时不算降温')
+
+  nodeAssert.equal(n.total(), 6, 'null 语义断言总数 6')
 })

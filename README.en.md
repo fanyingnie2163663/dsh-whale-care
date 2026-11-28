@@ -7,7 +7,7 @@
 <p align="center"><sub>dsh-whale-care · teach your agent to actually care</sub></p>
 
 <p align="center">
-  <img alt="repo 0.7.1" src="https://img.shields.io/badge/repo-0.7.1-2E5FD0?style=flat-square"> <img alt="free · no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="dsh 0.1.2 ~ 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
+  <img alt="repo 0.7.1" src="https://img.shields.io/badge/repo-0.7.2-2E5FD0?style=flat-square"> <img alt="free · no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="dsh 0.1.2 ~ 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
 
 <p align="center"><b>中文</b> · <a href="README.md">README.md</a></p>
@@ -19,6 +19,8 @@ dsh plugin --profile web add dsh-whale-care
 Free · no API key · no account · preferences stay on your machine.
 
 <sub>To track the latest code in the repo: <code>dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care</code></sub>
+
+<sub>Note: the plugin's user-facing output is Chinese; this English README is for readers only.</sub>
 
 ## Quick start
 Restart dsh after installing; three minutes to first use. Start by telling it who you are:
@@ -43,7 +45,7 @@ Then just ask:
 | Setup | What you get | Do reminders fire on time? |
 | --- | --- | --- |
 | dsh only | all eight tools | No, only when the agent happens to wake up |
-| dsh + QQ | all eight tools, plus an allowlist | Yes, reminders every 30s, alerts at 07:00 / 18:00 |
+| dsh + QQ | all eight tools, plus an allowlist | Yes: reminders every 30s, alerts at 07:00 / 18:00, and one morning `careTime` / routine `weather_care` |
 
 ## What it sounds like
 <img src="assets/screenshot-compare.png" width="664" alt="Same weather, two ways">
@@ -130,8 +132,8 @@ Sample output (Hefei · 2026-11-03 snapshot):
 | `commute` | `walk` / `bike` / `transit` / `drive` / `none` |
 | `hasUmbrella` | Whether the user carries an umbrella |
 | `notes` | Health notes, e.g. 有鼻炎 |
-| `dailyCare` | The morning message; `false` turns it off |
-| `careTime` | Fixed time `HH:MM`; unset follows the routine |
+| `dailyCare` | The morning message; `false` turns it off (read by the host scheduler; the plugin itself has no timer) |
+| `careTime` | Fixed time `HH:MM`; unset follows the routine (same: host-scheduled) |
 
 Travel adds `travelCity` (used first for forecasts) and `travelUntil` (last day; reverts the next day). While travelling the city name is resolved again (custom coordinates belong to home and do not travel with you).
 
@@ -182,9 +184,11 @@ Priority: `DSH_WEATHER_PROVIDER` env > `config.json` `provider` > `wttr`; failur
 {
   "provider": "openmeteo",
   "fallback": ["wttr"],
-  "customModule": "/opt/weather/my-provider.mjs"
+  "customModule": "$DSH_HOME/whale-weather/providers/my-provider.mjs"
 }
 ```
+
+A custom module **must** live inside `$DSH_HOME/whale-weather/providers/` (`customModule` may only point at a file in that directory, checked via realpath) — so a writable preference directory never becomes arbitrary local code execution.
 
 A custom source only needs the shared shape (see the header of `lib/providers.js`):
 ```js
@@ -248,7 +252,7 @@ A reminder is not a separate thing: it is the same card in time form.
 
 Mood: `weather_mood` turns "how was today" into a trend you can look back on; `action=log` scores 1~5 (1=poor, 5=great), `action=list` last 10, `action=trend` daily averages; `mood.json`, at most 500 entries.
 
-Daily care: a host can send one `weather_care` every morning; `dailyCare` toggles it, `careTime` pins the time, otherwise it follows the routine.
+Daily care: **the plugin only stores the two fields; whether and when to send is the host's job.** With qq-bridge (or your own scheduler), the host reads `dailyCare` / `careTime` from `profile.json` every morning and calls `weather_care` at that time or at a routine window. With plain dsh and no scheduler there is no proactive push — only a check when the agent happens to wake up.
 
 ## Optional QQ
 Only needed if you want the agent to talk on QQ; plain dsh can skip this whole section. The plugin does not depend on qq-bridge; the bridge is an optional host that adds a runtime tool allowlist and scheduled wake-ups. Its `qq-chat-v2` preset rejects non-MCP tools by default, so add the eight names to `SAFE_EXACT`:
@@ -309,7 +313,7 @@ test/*.test.js     node --test suites (17 files)
 - [x] Caring version + local preference profile, commute-neutral wording
 - [x] One reminder engine: timed + weather-conditioned + host wake-ups
 - [x] Time-of-day temperatures; extreme-weather alerts (eight types)
-- [x] Switchable sources; daily care; optional host impressions
+- [x] Switchable sources; daily care (host-scheduled); optional host impressions
 - [x] One-off / yearly reminders, hourly rain peak, travel city, weather card
 - [x] Mood log and trend; listed on awesome-dsh-plugin
 - [ ] Lunar birthdays / lunar festivals

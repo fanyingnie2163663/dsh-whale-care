@@ -3,7 +3,10 @@ import nodeAssert from 'node:assert/strict'
 import { makeChecker } from './harness.js'
 
 // 离线单测：每日天气卡的版式与口径（BRIEF §3/§4/§7 里可判定的部分）。
-import { buildWeatherCardSvg, CARD_SIZE, CARD_PHASE, CARD_ADVICE_MAX_WIDTH, measureCardText } from '../lib/card.js';
+import { buildWeatherCardSvg, pruneCardDir, CARD_SIZE, CARD_PHASE, CARD_ADVICE_MAX_WIDTH, measureCardText } from '../lib/card.js';
+import { mkdtempSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const { ok: assert, total } = makeChecker()
 
@@ -125,5 +128,13 @@ assert(dateOf(liDong) === '11 月 7 日 · 周六 · 立冬', '11-07 立冬并�
 assert(texts(early).length <= 17, '早版文本节点 ≤17，实际 ' + texts(early).length);
 assert(texts(late).length <= 18, '晚版文本节点 ≤18，实际 ' + texts(late).length);
 
-  nodeAssert.equal(total(), 47, '断言总数 47')
+  // 15. 卡片目录清理：只留最近 keep 张（2026-11-28 审查 P3）
+  const cardsDir = mkdtempSync(path.join(os.tmpdir(), 'whale-cards-'));
+  for (let i = 0; i < 5; i += 1) writeFileSync(path.join(cardsDir, 'card-' + i + '.svg'), '<svg/>');
+  const pruned = await pruneCardDir(cardsDir, { keep: 2 });
+  assert(pruned.length === 3 && readdirSync(cardsDir).length === 2, '超过上限时只留最近 2 张');
+  assert((await pruneCardDir(cardsDir, { keep: 10 })).length === 0, '没超上限时不动文件');
+  rmSync(cardsDir, { recursive: true, force: true });
+
+  nodeAssert.equal(total(), 49, '断言总数 49')
 })
