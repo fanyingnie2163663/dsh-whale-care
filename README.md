@@ -1,62 +1,77 @@
 <p align="center">
-  <img src="assets/icon.svg" width="96" height="96" alt="小鲸鱼关心">
+  <img src="assets/icon-180.png" width="112" height="112" alt="小鲸鱼关心图标">
 </p>
 
 <h1 align="center">小鲸鱼关心</h1>
 
-<p align="center"><sub>dsh-whale-care · 教 agent 真正关心一个人</sub></p>
+<p align="center"><strong>不只报天气，也记得你怕冷、骑车，以及今天该带伞。</strong></p>
+<p align="center"><sub>dsh-whale-care · DeepSeek Harness 的个人天气关心插件</sub></p>
 
 <p align="center">
-  <img alt="repo 0.7.1" src="https://img.shields.io/badge/repo-0.7.2-2E5FD0?style=flat-square"> <img alt="free · 无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="dsh 0.1.2 ~ 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
+  <img alt="版本 0.7.2" src="https://img.shields.io/badge/repo-0.7.2-2E5FD0?style=flat-square"> <img alt="免费，无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="支持 dsh 0.1.2 至 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT 许可" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
 
-<p align="center"><b>English</b> · <a href="README.en.md">README.en.md</a></p>
+<p align="center"><b>中文</b> · <a href="README.en.md">English</a></p>
+
+把天气预报、空气质量、提醒和情绪记录，说成符合对方习惯的话。免费、无需 API Key、不绑账号；偏好只保存在本机。
+
+## 安装
+
+要求：Node.js `^22.19.0` 或 `>=24`；dsh `0.1.2-rc.1` ～ `0.2.x`。`0.3` 尚未验证，peer 依赖门禁会拒绝不兼容版本。
 
 ```bash
 dsh plugin --profile web add dsh-whale-care
 ```
 
-免费 · 无需 API Key · 不绑账号 · 偏好只存本机，不联网上传。
+安装后重启 dsh。想跟随仓库最新代码：
 
-<sub>想跟仓库最新代码：<code>dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care</code></sub>
+```bash
+dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
+```
+
+> **主动提醒需要宿主定时唤醒。** 只安装 dsh 插件时，八个工具都能用，但插件不会在后台自行推送；接入 qq-bridge 或自己的定时器后，才能每天主动关心、到点提醒。
 
 ## 快速开始
 
-装好、重启 dsh 之后，三分钟就能用起来。先让它记住你是谁：
+先让它记住你：
 
-```bash
-「记住：我在合肥，叫我阿宁，我怕冷，平时骑车上班，有鼻炎」
+```text
+记住：我在合肥，叫我阿宁，我怕冷，平时骑车上班，有鼻炎。
 ```
 
-之后随口问：
+然后直接问：
 
-```bash
-「今天要带伞吗」「明天穿什么」「这周哪天最冷」
+```text
+今天要带伞吗？
+明天穿什么？
+这周哪天最冷？
 ```
 
-- **城市由你自己设**：没设之前它会直接说判断不了，不会偷偷用某个默认城市；临时换城市就在话里说（「上海今天要带伞吗」）。
-- 什么都不问也行：每天早上主动说一条，可关，跟着你的作息走；
-- 到点提醒吃药、带伞要宿主唤醒，见「接入 QQ」；版本门槛 dsh `0.1.2-rc.1` ~ `0.2.x`，`0.3` 未验证，peer 门禁会拒装。
+- **城市由你设置**：没设城市时会直说判断不了，不会偷偷套用默认城市；临时换城市直接说「上海今天要带伞吗」。
+- **出差不用改默认城市**：设置 `travelCity` 和 `travelUntil`，结束后自动回到家城市。
+- **每天一条也可以**：接入带定时唤醒的宿主后，用 `dailyCare` 开关、`careTime` 指定时间；不设时间就跟随作息窗口。
 
-## 它是什么
-> 先算清楚，再把结论说成一段听着舒心的关心。
+## 它和普通天气查询有什么不同
 
-- **知道你是谁**：称呼、怕冷怕热、出行方式、有没有伞、健康备注，都由你设置；
-- **知道现在几点**：早上说路上小心，晚上说早点休息，晚上不劝防晒；
-- **只说有用的**：按影响排序，最多三条，不把规则表倒给你；
-- **只存本地**：偏好在本机 `~/.dsh/whale-weather/profile.json`，不联网上传。
+> 先算清楚，再只说对你有用的那几句。
 
-| 运行方式 | 能用什么 | 提醒会自己响吗 |
+- **按你的情况说**：称呼、怕冷怕热、出行方式、有没有伞、健康备注，都会影响措辞和提醒阈值。
+- **按当前时段说**：早上关心通勤，晚上预告明天、提醒休息，不会在夜里劝你防晒。
+- **不倾倒规则**：短版最多三条，按影响排序；需要完整数据时再用详细播报。
+- **偏好留在本机**：档案位于 `$DSH_HOME/whale-weather/profile.json`，不会上传；查询天气时只发送必要的城市名或坐标，详见「隐私与许可」。
+
+| 运行方式 | 能用什么 | 会主动推送吗 |
 | --- | --- | --- |
-| 只有 dsh | 八个工具全都能用 | 不会，只在 agent 醒来时顺带检查 |
-| dsh + QQ | 八个工具，要加白名单 | 会：每 30 秒查提醒、07:00 / 18:00 查预警、早上按 `careTime` / 作息发一条关心 |
+| 只有 dsh | 八个工具全部可用 | 不会；只在 agent 运行时检查 |
+| dsh + 已配置的 qq-bridge | 八个工具 + 定时唤醒（需配置白名单） | 可以；提醒、预警和每日关心的时间由宿主配置 |
 
 ## 看它怎么说
-<img src="assets/screenshot-compare.png" width="664" alt="同一天气，两种说法">
 
-<sub>同一天气，两种说法：左边接口原始数据，右边它真实说出的话。</sub>
+<img src="assets/screenshot-compare.png" width="664" alt="同一份天气数据与关心话术对比">
 
-同一天、同一份偏好（合肥 · 2026-11-03 · 怕冷 / 骑车 / 有鼻炎），它说的是：
+<sub>同一天气，两种说法：左边是接口原始数据，右边是结合偏好生成的真实输出。</sub>
+
+同一天、同一份偏好（合肥 · 2026-11-03 · 怕冷 / 骑车 / 有鼻炎），它会说：
 
 > 阿宁，晚上好。
 > 合肥现在 13.8°C（体感 12.9°C），多云，湿度 78%。
@@ -85,18 +100,17 @@ dsh plugin --profile web add dsh-whale-care
 </details>
 
 ## 八个工具
-装好之后，agent 的工具列表里就有这八个，都不需要 API Key。
 
-| 工具 | 一句话 |
+| 工具 | 什么时候用 |
 | --- | --- |
-| `weather` | 详细播报：当前、空气、三天预报、常规建议 |
-| `weather_care` | 关心版：按偏好和时段写成一段能直接发出去的话 |
-| `care_brief` | 短版关心：挑最多三条 + 今天到点的提醒 |
-| `weather_profile` | 偏好读写：城市、称呼、冷暖、出行、伞、备注 |
-| `weather_reminder` | 提醒：每天 / 每周几 / 一次性 / 每年，或按天气条件 |
-| `weather_alert` | 极端天气预警，黄橙红三级，当天不重复 |
-| `weather_card` | 生成 720×980 天气卡（SVG），宿主转图发送 |
-| `weather_mood` | 情绪打分 1~5 的记录、回看与趋势 |
+| `weather` | 要完整数据：当前天气、空气、预报和常规建议 |
+| `weather_care` | 要一段完整、结合偏好、可直接发送的关心话术 |
+| `care_brief` | 要短版：最多三条重点 + 今天到点的提醒 |
+| `weather_profile` | 读写城市、称呼、冷暖、出行、伞、备注和每日关心设置 |
+| `weather_reminder` | 每天 / 每周几 / 一次性 / 每年提醒，或按天气条件提醒 |
+| `weather_alert` | 查看本地估算的极端天气预警，当天同类型不重复 |
+| `weather_card` | 生成单日天气卡或每周回顾卡（720×980 SVG） |
+| `weather_mood` | 记录情绪打分，回看最近记录和趋势 |
 
 <details>
 <summary>详细播报包含什么</summary>
@@ -123,7 +137,7 @@ dsh plugin --profile web add dsh-whale-care
 <details>
 <summary>参数与字段</summary>
 
-`weather`、`weather_care` 吃两个参数：`city`（不传用 profile 里的城市）、`days`（1~3，默认 3）。`weather_profile` 的字段：
+`weather`、`weather_care` 都吃 `city`（不传用 profile 里的城市）和 `days`：`weather` 支持 1~7 天，`weather_care` 支持 1~3 天，默认都是 3 天。`weather_profile` 的字段：
 
 | 字段 | 说明 |
 | --- | --- |

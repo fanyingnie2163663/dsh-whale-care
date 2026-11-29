@@ -1,58 +1,79 @@
 <p align="center">
-  <img src="assets/icon.svg" width="96" height="96" alt="Whale Care">
+  <img src="assets/icon-180.png" width="112" height="112" alt="Whale Care icon">
 </p>
 
 <h1 align="center">Whale Care</h1>
 
-<p align="center"><sub>dsh-whale-care · teach your agent to actually care</sub></p>
+<p align="center"><strong>Weather advice that remembers who it’s for.</strong></p>
+<p align="center"><sub>dsh-whale-care · a personal weather-care plugin for DeepSeek Harness</sub></p>
 
 <p align="center">
-  <img alt="repo 0.7.1" src="https://img.shields.io/badge/repo-0.7.2-2E5FD0?style=flat-square"> <img alt="free · no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="dsh 0.1.2 ~ 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
+  <img alt="Version 0.7.2" src="https://img.shields.io/badge/repo-0.7.2-2E5FD0?style=flat-square"> <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="Supports dsh 0.1.2 through 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
 
-<p align="center"><b>中文</b> · <a href="README.md">README.md</a></p>
+<p align="center"><a href="README.md">中文</a> · <b>English</b></p>
+
+Forecasts, air quality, reminders and mood logs, turned into advice shaped by the user’s preferences. Free, no API key or account; preferences stay on the local machine.
+
+> The plugin’s user-facing output is currently Chinese. This English README documents the same behavior for readers and contributors.
+
+## Install
+
+Requires Node.js `^22.19.0` or `>=24`, and dsh `0.1.2-rc.1` through `0.2.x`. dsh `0.3` is untested; the peer-dependency gate rejects incompatible versions.
 
 ```bash
 dsh plugin --profile web add dsh-whale-care
 ```
 
-Free · no API key · no account · preferences stay on your machine.
+Restart dsh after installing. To track the latest repository code:
 
-<sub>To track the latest code in the repo: <code>dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care</code></sub>
+```bash
+dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
+```
 
-<sub>Note: the plugin's user-facing output is Chinese; this English README is for readers only.</sub>
+> **Proactive messages require a host scheduler.** With dsh alone, all eight tools work, but the plugin does not push in the background. Daily care and on-time reminders need qq-bridge or your own scheduler to wake the agent.
 
 ## Quick start
-Restart dsh after installing; three minutes to first use. Start by telling it who you are:
-```bash
-"Remember: I'm in Hefei, call me A-Ning, I feel the cold, I bike to work, I have a sensitive nose"
+
+Start by telling it about the user:
+
+```text
+Remember: I'm in Hefei, call me A-Ning, I feel the cold, I bike to work, and I have a sensitive nose.
 ```
 
-Then just ask:
-```bash
-"Umbrella today?" "What should I wear tomorrow?" "Which day this week is coldest?"
+Then ask naturally:
+
+```text
+Umbrella today?
+What should I wear tomorrow?
+Which day this week is coldest?
 ```
 
-- **The city is yours to set**: before you set one it says plainly that it cannot tell, and never quietly falls back to some default city; to change city for one question, just say it ("umbrella in Shanghai today?").
-- Or ask nothing: one message each morning, switchable, follows your routine; pills and umbrella reminders need a host to wake the agent (see "Optional QQ"). Version gate: dsh `0.1.2-rc.1` ~ `0.2.x`; `0.3` is untested and the peer gate refuses the install.
+- **The city belongs to the user**: without one, the plugin says it cannot decide instead of silently using a default. For a one-off change, ask “Umbrella in Shanghai today?”
+- **Travel without replacing home**: `travelCity` and `travelUntil` temporarily override the city, then revert automatically.
+- **An optional morning message**: with a scheduling host, use `dailyCare` and optionally `careTime`; without a fixed time, the host uses its routine window.
 
-## What it is
-> Work out what actually matters, then say it the way a person would.
+## Why not just query the weather?
 
-- **It knows who you are and what time it is**: nickname, cold/heat sensitivity, commute, umbrella, health notes; "take care on the way" in the morning, "get some rest" at night, no sunscreen after dark;
-- **It only says what matters and stays local**: ranked by impact, at most three items, never a rules dump; preferences live in `~/.dsh/whale-weather/profile.json`, nothing is uploaded.
+> Work out what matters, then say only the useful part.
 
-| Setup | What you get | Do reminders fire on time? |
+- **Personal wording**: nickname, cold/heat sensitivity, commute, umbrella and health notes affect both wording and thresholds.
+- **Time-aware**: commute care in the morning, tomorrow’s forecast and rest at night; no sunscreen advice after dark.
+- **No rules dump**: the brief keeps at most three high-impact items; the full report remains available when needed.
+- **Local preferences**: the profile lives in `$DSH_HOME/whale-weather/profile.json` and is never uploaded. Weather queries send only the necessary city or coordinates; see “Privacy and license”.
+
+| Setup | What works | Proactive messages? |
 | --- | --- | --- |
-| dsh only | all eight tools | No, only when the agent happens to wake up |
-| dsh + QQ | all eight tools, plus an allowlist | Yes: reminders every 30s, alerts at 07:00 / 18:00, and one morning `careTime` / routine `weather_care` |
+| dsh only | all eight tools | No; checks happen only while the agent is running |
+| dsh + configured qq-bridge | all eight tools + scheduled wake-ups (allowlist required) | Yes; reminder, alert and daily-care timing follows host configuration |
 
 ## What it sounds like
-<img src="assets/screenshot-compare.png" width="664" alt="Same weather, two ways">
 
-<sub>Same weather, two ways: raw API data on the left, what it actually says on the right.</sub>
+<img src="assets/screenshot-compare.png" width="664" alt="Raw weather data compared with personalized care output">
 
-Same day, same profile (Hefei · 2026-11-03 · feels the cold, bikes, sensitive nose), verbatim:
+<sub>The same weather, two ways: raw API fields on the left, real profile-aware output on the right.</sub>
+
+For the same day and profile (Hefei · 2026-11-03 · feels the cold, bikes, sensitive nose), the actual output is:
 
 > 阿宁，晚上好。
 > 合肥现在 13.8°C（体感 12.9°C），多云，湿度 78%。
@@ -64,11 +85,9 @@ Same day, same profile (Hefei · 2026-11-03 · feels the cold, bikes, sensitive 
 > 空气很差（AQI 83），你鼻子敏感，明天口罩戴好。
 > 明天阴，降雨概率 100%，伞先放门口。
 > 早点休息，别熬太晚。
->
-> <sub>(actual output is Chinese)</sub>
 
 <details>
-<summary>How preferences change it</summary>
+<summary>How preferences change the wording</summary>
 
 | Preference | Effect |
 | --- | --- |
@@ -77,24 +96,23 @@ Same day, same profile (Hefei · 2026-11-03 · feels the cold, bikes, sensitive 
 | `heatSensitive` | Heat warning at 28°C |
 | `commute` = `bike` | Rain: slippery roads; wind: do not fight the headwind |
 | `commute` = `walk` | Rain: avoid the puddles |
-| `hasUmbrella` = false | Rain: "you always forget your umbrella, put one in your bag" |
+| `hasUmbrella` = false | Rain: “you always forget your umbrella, put one in your bag” |
 | `notes` with 鼻 / 咽 / 哮喘 / 过敏 | Poor air: sensitive nose, keep the mask on |
 
 </details>
 
 ## Eight tools
-After installing, the agent's tool list contains these eight; none needs an API key.
 
-| Tool | One line |
+| Tool | When to use it |
 | --- | --- |
-| `weather` | Detailed report: current, air, 3-day forecast, generic advice |
-| `weather_care` | Caring version: profile and time of day, one sendable message |
-| `care_brief` | Short version: at most three items plus today's due reminders |
-| `weather_profile` | Read/write preferences: city, nickname, cold/heat, commute, umbrella |
-| `weather_reminder` | Reminders: daily / weekdays / one-off / yearly, or weather-conditioned |
-| `weather_alert` | Extreme-weather alerts, yellow/orange/red, deduped per day |
-| `weather_card` | Render a 720×980 weather card (SVG) for the host to send |
-| `weather_mood` | Mood scores 1~5: log, recent entries, trend |
+| `weather` | Full data: current weather, air quality, forecast and general advice |
+| `weather_care` | A complete, profile-aware message ready to send |
+| `care_brief` | A short brief: at most three priorities plus today’s due reminders |
+| `weather_profile` | Read/write city, nickname, cold/heat, commute, umbrella, notes and daily care |
+| `weather_reminder` | Daily / weekdays / one-off / yearly reminders, optionally weather-conditioned |
+| `weather_alert` | Locally estimated severe-weather alerts, deduplicated per type and day |
+| `weather_card` | Generate a daily weather card or weekly review (720×980 SVG) |
+| `weather_mood` | Log mood scores and review recent entries and trends |
 
 <details>
 <summary>What the report contains</summary>
@@ -119,7 +137,7 @@ Sample output (Hefei · 2026-11-03 snapshot):
 <details>
 <summary>Parameters and fields</summary>
 
-`weather` and `weather_care` take `city` (defaults to the profile city) and `days` (1~3, default 3). Fields of `weather_profile`:
+`weather` and `weather_care` take `city` (defaults to the profile city) and `days`: `weather` supports 1~7 days, while `weather_care` supports 1~3; both default to 3. Fields of `weather_profile`:
 
 | Field | Meaning |
 | --- | --- |
