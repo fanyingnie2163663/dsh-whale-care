@@ -8,7 +8,7 @@
 <p align="center"><sub>dsh-whale-care · DeepSeek Harness 的个人天气关心插件</sub></p>
 
 <p align="center">
-  <img alt="版本 0.8.0" src="https://img.shields.io/badge/repo-0.8.0-2E5FD0?style=flat-square"> <img alt="免费，无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="支持 dsh 0.1.2 至 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT 许可" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
+  <img alt="版本 0.9.0" src="https://img.shields.io/badge/repo-0.9.0-2E5FD0?style=flat-square"> <img alt="免费，无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="支持 dsh 0.1.2 至 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT 许可" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
 
 <p align="center"><b>中文</b> · <a href="README.en.md">English</a></p>
@@ -29,7 +29,7 @@ dsh plugin --profile web add dsh-whale-care
 dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
 ```
 
-> **主动提醒需要宿主定时唤醒。** 只安装 dsh 插件时，八个工具都能用，但插件不会在后台自行推送；接入 qq-bridge 或自己的定时器后，才能每天主动关心、到点提醒。
+> **主动提醒需要宿主定时唤醒。** 只安装 dsh 插件时，九个工具都能用，但插件不会在后台自行推送；接入 qq-bridge 或自己的定时器后，才能每天主动关心、到点提醒。
 
 ## 快速开始
 
@@ -62,8 +62,8 @@ dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
 
 | 运行方式 | 能用什么 | 会主动推送吗 |
 | --- | --- | --- |
-| 只有 dsh | 八个工具全部可用 | 不会；只在 agent 运行时检查 |
-| dsh + 已配置的 qq-bridge | 八个工具 + 定时唤醒（需配置白名单） | 可以；提醒、预警和每日关心的时间由宿主配置 |
+| 只有 dsh | 九个工具全部可用 | 不会；只在 agent 运行时检查 |
+| dsh + 已配置的 qq-bridge | 九个工具 + 定时唤醒（需配置白名单） | 可以；提醒、预警和每日关心的时间由宿主配置 |
 
 ## 看它怎么说
 
@@ -99,7 +99,7 @@ dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
 
 </details>
 
-## 八个工具
+## 九个工具
 
 | 工具 | 什么时候用 |
 | --- | --- |
@@ -111,6 +111,7 @@ dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
 | `weather_alert` | 查看本地估算的极端天气预警，当天同类型不重复 |
 | `weather_card` | 生成单日天气卡或每周回顾卡（720×980 SVG） |
 | `weather_mood` | 记录情绪打分，回看最近记录和趋势 |
+| `weather_source` | 天气源自救：探活内置源、切到可用源或恢复默认链 |
 
 <details>
 <summary>详细播报包含什么</summary>
@@ -226,6 +227,22 @@ export async function fetchWeather(city, { days = 3 } = {}) {
 </details>
 
 <details>
+<summary>天气源自救</summary>
+
+天气源（wttr / metno / openmeteo / 自定义模块）同时失效时，agent 可以自己把当天的天气补回来：
+
+1. `weather` / `weather_care` / `care_brief` 报「所有天气源都失败了」时，先用 `weather_source` 的 `action="probe"`（可传 `city`）看哪个源可用、延迟多少、样温多少；
+2. 按建议调用 `action="set"`，`order` 给一个可用源顺序（例如 `["metno","wttr","openmeteo"]`），然后重试原来的天气工具；
+3. 全部不可用时，用宿主已有的安全联网搜索/抓取临时查真实天气（qq-bridge 上是 `mcp__web-search-safe__web_search` / `web_fetch`），**注明是临时来源、不编数字、不假装有卡片**；
+4. `action="reset"` 恢复默认链 `wttr → metno → openmeteo`。
+
+- 切换只写 `$DSH_HOME/whale-weather/config.json` 的 `provider` / `fallback`，保留 `customModule` 与其他键；不会写入/启用任何新代码。
+- 环境变量 `DSH_WEATHER_PROVIDER` / `DSH_WEATHER_FALLBACK` 优先于 config：存在时 `set` 会返回警告，需要先移除环境变量才会立即生效。
+- 探活只打内置源（与正常取数同一批域名，每源一次，单源 8s 超时），不访问任何新第三方域名。
+
+</details>
+
+<details>
 <summary>接入别的插件的印象</summary>
 
 定义：写在本机 `$DSH_HOME/whale-weather/user-context.json` 的**外部插件用户印象快照**，本插件只读不写，也不依赖它；没有这个文件一切正常。
@@ -282,13 +299,14 @@ export async function fetchWeather(city, { days = 3 } = {}) {
 ## 接入 QQ
 只有想让 agent 在 QQ 上说话时才需要这一步；只用 dsh 可以跳过整节。
 
-本插件不依赖 qq-bridge，它只是可选宿主：多给两样东西——执行期工具白名单、定时唤醒。qq-bridge 的 `qq-chat-v2` preset 默认拒绝非 MCP 工具，把八个工具名加进 `SAFE_EXACT`：
+本插件不依赖 qq-bridge，它只是可选宿主：多给两样东西——执行期工具白名单、定时唤醒。qq-bridge 的 `qq-chat-v2` preset 默认拒绝非 MCP 工具，把九个工具名加进 `SAFE_EXACT`：
 
 ```js
 const SAFE_EXACT = new Set([
   'ask_user_question', 'todo_write',
   'weather', 'weather_care', 'care_brief', 'weather_profile',
   'weather_reminder', 'weather_alert', 'weather_card', 'weather_mood',
+  'weather_source',
 ])
 ```
 
@@ -310,6 +328,8 @@ QQ_WEATHER_ALERT_ENABLED=false
 | 空气质量 | [open-meteo.com](https://open-meteo.com) | 经纬度 |
 
 不发送账号、密钥或聊天内容，插件也不收集任何使用数据。
+
+`weather_source` 的探活请求与正常取数走同一批内置源：按当前配置把城市名或坐标发给对应服务，只在你或 agent 显式调用时发生，不新增第三方域名。
 
 三个服务都免注册、无需 API Key：wttr.in 是社区服务可能限流；Open-Meteo 免费额度仅限非商业用途；MET Norway（挪威气象局）数据采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，归属 Norwegian Meteorological Institute / MET Norway，请勿高频滥用。
 
@@ -337,7 +357,7 @@ lib/reminders.js   统一提醒：时间表、去重、天气条件评估
 lib/alerts.js      极端天气预警：阈值分级 + 当天去重
 lib/festivals.js   节日 / 节气表（2026–2027）；lib/mood.js 情绪记录
 lib/card.js        天气卡 SVG（720×980）
-lib/index.js       dsh 适配：只做接线；lib/tools/*.js 八个工具各一个文件
+lib/index.js       dsh 适配：只做接线；lib/tools/*.js 九个工具各一个文件
 scripts/           demo.mjs 演示脚本；render-readme-assets.mjs 渲染 README 四张图
 test/*.test.js     node --test 单测（只跑本地、离线；无内建定时器）
 ```
@@ -353,6 +373,7 @@ test/*.test.js     node --test 单测（只跑本地、离线；无内建定时�
 - [x] 分时段温度（9 / 15 / 21 点）
 - [x] 极端天气预警八类
 - [x] 可切换天气源（wttr / metno / openmeteo / 自定义，内置三级兜底）
+- [x] 天气源自救（探活 / 切源 / 全挂时联网兜底）
 - [x] 穿衣建议（按温度带分白天 / 早晚）
 - [x] 每日主动关心（可开关、跟随作息；由宿主定时器触发）
 - [x] 可选的用户印象接入

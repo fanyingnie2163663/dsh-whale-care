@@ -8,7 +8,7 @@
 <p align="center"><sub>dsh-whale-care · a personal weather-care plugin for DeepSeek Harness</sub></p>
 
 <p align="center">
-  <img alt="Version 0.8.0" src="https://img.shields.io/badge/repo-0.8.0-2E5FD0?style=flat-square"> <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="Supports dsh 0.1.2 through 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
+  <img alt="Version 0.9.0" src="https://img.shields.io/badge/repo-0.9.0-2E5FD0?style=flat-square"> <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="Supports dsh 0.1.2 through 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
 
 <p align="center"><a href="README.md">中文</a> · <b>English</b></p>
@@ -31,7 +31,7 @@ Restart dsh after installing. To track the latest repository code:
 dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
 ```
 
-> **Proactive messages require a host scheduler.** With dsh alone, all eight tools work, but the plugin does not push in the background. Daily care and on-time reminders need qq-bridge or your own scheduler to wake the agent.
+> **Proactive messages require a host scheduler.** With dsh alone, all nine tools work, but the plugin does not push in the background. Daily care and on-time reminders need qq-bridge or your own scheduler to wake the agent.
 
 ## Quick start
 
@@ -64,8 +64,8 @@ Which day this week is coldest?
 
 | Setup | What works | Proactive messages? |
 | --- | --- | --- |
-| dsh only | all eight tools | No; checks happen only while the agent is running |
-| dsh + configured qq-bridge | all eight tools + scheduled wake-ups (allowlist required) | Yes; reminder, alert and daily-care timing follows host configuration |
+| dsh only | all nine tools | No; checks happen only while the agent is running |
+| dsh + configured qq-bridge | all nine tools + scheduled wake-ups (allowlist required) | Yes; reminder, alert and daily-care timing follows host configuration |
 
 ## What it sounds like
 
@@ -101,7 +101,7 @@ For the same day and profile (Hefei · 2026-11-03 · feels the cold, bikes, sens
 
 </details>
 
-## Eight tools
+## Nine tools
 
 | Tool | When to use it |
 | --- | --- |
@@ -113,6 +113,7 @@ For the same day and profile (Hefei · 2026-11-03 · feels the cold, bikes, sens
 | `weather_alert` | Locally estimated severe-weather alerts, deduplicated per type and day |
 | `weather_card` | Generate a daily weather card or weekly review (720×980 SVG) |
 | `weather_mood` | Log mood scores and review recent entries and trends |
+| `weather_source` | Source self-heal: probe built-in sources, switch to a working one, or reset the chain |
 
 <details>
 <summary>What the report contains</summary>
@@ -225,6 +226,22 @@ export async function fetchWeather(city, { days = 3 } = {}) {
 </details>
 
 <details>
+<summary>Weather-source self-heal</summary>
+
+When every source (wttr / metno / openmeteo / a custom module) fails at once, the agent can still recover the day's weather on its own:
+
+1. When `weather` / `weather_care` / `care_brief` report "all weather sources failed", call `weather_source` with `action="probe"` (optionally `city`) to see which sources work, their latency and a sample temperature;
+2. Call `action="set"` with an `order` of working sources (e.g. `["metno","wttr","openmeteo"]`), then retry the weather tool;
+3. If none work, use the host's existing safe web search/fetch to look up the real weather temporarily (on qq-bridge: `mcp__web-search-safe__web_search` / `web_fetch`) — **state that it is a temporary source, never invent numbers, never pretend a card was generated**;
+4. `action="reset"` restores the default chain `wttr → metno → openmeteo`.
+
+- Switching only writes `provider` / `fallback` in `$DSH_HOME/whale-weather/config.json`; `customModule` and unknown keys are preserved, and no new code is ever written or enabled.
+- The env vars `DSH_WEATHER_PROVIDER` / `DSH_WEATHER_FALLBACK` take precedence over config: when present, `set` returns a warning and the change takes effect once they are removed.
+- Probing only hits the built-in sources (same domains as normal fetching, one request per source, 8s per source) and never contacts a new third-party domain.
+
+</details>
+
+<details>
 <summary>Host impressions</summary>
 
 Definition: **a read-only impression snapshot** written by another plugin to `$DSH_HOME/whale-weather/user-context.json`; this plugin only reads it, never writes back, and never requires it.
@@ -275,13 +292,14 @@ Mood: `weather_mood` turns "how was today" into a trend you can look back on; `a
 Daily care: **the plugin only stores the two fields; whether and when to send is the host's job.** With qq-bridge (or your own scheduler), the host reads `dailyCare` / `careTime` from `profile.json` every morning and calls `weather_care` at that time or at a routine window. With plain dsh and no scheduler there is no proactive push — only a check when the agent happens to wake up.
 
 ## Optional QQ
-Only needed if you want the agent to talk on QQ; plain dsh can skip this whole section. The plugin does not depend on qq-bridge; the bridge is an optional host that adds a runtime tool allowlist and scheduled wake-ups. Its `qq-chat-v2` preset rejects non-MCP tools by default, so add the eight names to `SAFE_EXACT`:
+Only needed if you want the agent to talk on QQ; plain dsh can skip this whole section. The plugin does not depend on qq-bridge; the bridge is an optional host that adds a runtime tool allowlist and scheduled wake-ups. Its `qq-chat-v2` preset rejects non-MCP tools by default, so add the nine names to `SAFE_EXACT`:
 
 ```js
 const SAFE_EXACT = new Set([
   'ask_user_question', 'todo_write',
   'weather', 'weather_care', 'care_brief', 'weather_profile',
   'weather_reminder', 'weather_alert', 'weather_card', 'weather_mood',
+  'weather_source',
 ])
 ```
 
@@ -302,7 +320,11 @@ QQ_WEATHER_ALERT_ENABLED=false
 | City lookup | [geocoding-api.open-meteo.com](https://open-meteo.com) | city name (skipped when coordinates are set) |
 | Air quality | [open-meteo.com](https://open-meteo.com) | latitude / longitude |
 
-No account, key or chat content is sent; the plugin collects no usage data. All three services are free and registration-less: wttr.in is community-run and may rate-limit; Open-Meteo's free tier is non-commercial only; MET Norway (Norwegian Meteorological Institute) data is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), attributed to MET Norway. MIT; weather data remains the property of the three services above.
+No account, key or chat content is sent; the plugin collects no usage data.
+
+`weather_source` probes hit the same built-in sources as normal fetching: the configured city name or coordinates are sent to the corresponding service only when you or the agent explicitly call it, and no new third-party domain is contacted.
+
+All three services are free and registration-less: wttr.in is community-run and may rate-limit; Open-Meteo's free tier is non-commercial only; MET Norway (Norwegian Meteorological Institute) data is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), attributed to MET Norway. MIT; weather data remains the property of the three services above.
 
 ## Development
 ```bash
@@ -325,7 +347,7 @@ lib/alerts.js      alerts: levels + per-day dedupe
 lib/festivals.js   festivals / solar terms; lib/mood.js mood log
 lib/card.js        weather card SVG (720×980); lib/index.js dsh wiring
 lib/tools/*.js     one file per tool; scripts/ demo and asset rendering
-test/*.test.js     node --test suites (19 files)
+test/*.test.js     node --test suites (20 files)
 ```
 
 <details>
@@ -336,6 +358,7 @@ test/*.test.js     node --test suites (19 files)
 - [x] One reminder engine: timed + weather-conditioned + host wake-ups
 - [x] Time-of-day temperatures; extreme-weather alerts (eight types)
 - [x] Switchable sources; daily care (host-scheduled); optional host impressions
+- [x] Weather-source self-heal (probe / switch / web fallback)
 - [x] One-off / yearly reminders, hourly rain peak, travel city, weather card
 - [x] Mood log and trend; listed on awesome-dsh-plugin
 - [ ] Lunar birthdays / lunar festivals
