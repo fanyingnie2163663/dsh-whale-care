@@ -30,7 +30,7 @@ const { fetchWeather, listProviders } = await import('../lib/providers.js');
 const { ok: assert, total } = makeChecker()
 
 test('providers', async () => {
-assert(listProviders().includes('wttr') && listProviders().includes('openmeteo') && listProviders().includes('custom'), '内置源与 custom 都在列表里');
+assert(listProviders().includes('wttr') && listProviders().includes('metno') && listProviders().includes('openmeteo') && listProviders().includes('custom'), '内置源与 custom 都在列表里');
 
 // 1) 自定义源返回完整结构 → 正常返回
 writeCfg({ provider: 'custom', customModule: goodPath, fallback: [] });

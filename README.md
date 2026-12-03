@@ -8,7 +8,7 @@
 <p align="center"><sub>dsh-whale-care · DeepSeek Harness 的个人天气关心插件</sub></p>
 
 <p align="center">
-  <img alt="版本 0.7.2" src="https://img.shields.io/badge/repo-0.7.2-2E5FD0?style=flat-square"> <img alt="免费，无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="支持 dsh 0.1.2 至 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT 许可" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
+  <img alt="版本 0.8.0" src="https://img.shields.io/badge/repo-0.8.0-2E5FD0?style=flat-square"> <img alt="免费，无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="支持 dsh 0.1.2 至 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT 许可" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
 
 <p align="center"><b>中文</b> · <a href="README.en.md">English</a></p>
@@ -194,15 +194,16 @@ dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
 | 源 | 说明 |
 | --- | --- |
 | `wttr`（默认） | wttr.in，中文映射插件自己做，数据全但依赖单点 |
+| `metno` | MET Norway，全球可达、免 Key、CC BY 4.0；作为默认第二顺位兜底（不给降雨概率 / 能见度 / UV） |
 | `openmeteo` | Open-Meteo，地理编码 + 预报 + 空气，免费无 Key |
 | `custom` | 自己写模块，导出 `fetchWeather` 即可 |
 
-优先级：环境变量 `DSH_WEATHER_PROVIDER` > `config.json` 的 `provider` > 默认 `wttr`；失败按 `fallback` 依次重试。
+优先级：环境变量 `DSH_WEATHER_PROVIDER` > `config.json` 的 `provider` > 默认 `wttr`；失败按 `fallback` 依次重试。**默认兜底链是 `wttr → metno → openmeteo`**：wttr.in 偶发短时 HTTP 500；`api.open-meteo.com` 的预报域在部分网络（如中国大陆）不可达（`geocoding-api` / `air-quality-api` 子域仍可达）；MET Norway 全球可达、免 Key，放在第二顺位接住 wttr 的短时故障。
 
 ```json
 {
-  "provider": "openmeteo",
-  "fallback": ["wttr"],
+  "provider": "wttr",
+  "fallback": ["metno", "openmeteo"],
   "customModule": "$DSH_HOME/whale-weather/providers/my-provider.mjs"
 }
 ```
@@ -303,15 +304,16 @@ QQ_WEATHER_ALERT_ENABLED=false
 
 | 用途 | 服务 | 发送的数据 |
 | --- | --- | --- |
-| 天气 | [wttr.in](https://wttr.in) | 城市名或坐标（设了 lat/lon 就发坐标） |
+| 天气（主源） | [wttr.in](https://wttr.in) | 城市名或坐标（设了 lat/lon 就发坐标） |
+| 天气（兜底） | [MET Norway](https://www.met.no/) | 经纬度 |
 | 城市名解析 | [geocoding-api.open-meteo.com](https://open-meteo.com) | 城市名（设了坐标就不发） |
 | 空气质量 | [open-meteo.com](https://open-meteo.com) | 经纬度 |
 
 不发送账号、密钥或聊天内容，插件也不收集任何使用数据。
 
-两个服务都免注册：wttr.in 是社区服务可能限流，Open-Meteo 免费额度仅限非商业用途，请勿高频滥用。
+三个服务都免注册、无需 API Key：wttr.in 是社区服务可能限流；Open-Meteo 免费额度仅限非商业用途；MET Norway（挪威气象局）数据采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，归属 Norwegian Meteorological Institute / MET Norway，请勿高频滥用。
 
-MIT，天气数据版权归上述两家所有。
+MIT，天气数据版权归上述三家所有。
 
 ## 开发
 ```bash
@@ -325,6 +327,7 @@ node scripts/demo.mjs <城市> care          # 关心版
 
 ```text
 lib/weather.js     纯逻辑：wttr 解析 + 中文映射 + 详细建议
+lib/metno.js       MET Norway 兜底源：符号映射 + 预报解析 + 15 分钟缓存
 lib/openmeteo.js   Open-Meteo：地理编码 + 预报 + 空气质量
 lib/providers.js   天气源抽象：选择 / 降级 / 自定义模块
 lib/care.js        关心层：传感器 → 判断 → 说话（engine/ 是判断层）
@@ -349,7 +352,7 @@ test/*.test.js     node --test 单测（只跑本地、离线；无内建定时�
 - [x] 统一提醒引擎：定时 + 天气条件 + 宿主定时唤醒
 - [x] 分时段温度（9 / 15 / 21 点）
 - [x] 极端天气预警八类
-- [x] 可切换天气源（wttr / openmeteo / 自定义）
+- [x] 可切换天气源（wttr / metno / openmeteo / 自定义，内置三级兜底）
 - [x] 穿衣建议（按温度带分白天 / 早晚）
 - [x] 每日主动关心（可开关、跟随作息；由宿主定时器触发）
 - [x] 可选的用户印象接入

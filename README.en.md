@@ -8,7 +8,7 @@
 <p align="center"><sub>dsh-whale-care · a personal weather-care plugin for DeepSeek Harness</sub></p>
 
 <p align="center">
-  <img alt="Version 0.7.2" src="https://img.shields.io/badge/repo-0.7.2-2E5FD0?style=flat-square"> <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="Supports dsh 0.1.2 through 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
+  <img alt="Version 0.8.0" src="https://img.shields.io/badge/repo-0.8.0-2E5FD0?style=flat-square"> <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="Supports dsh 0.1.2 through 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
 
 <p align="center"><a href="README.md">中文</a> · <b>English</b></p>
@@ -194,14 +194,16 @@ Local estimates from the forecast, not official warnings; one level per type per
 | Source | Notes |
 | --- | --- |
 | `wttr` (default) | wttr.in; Chinese mapping lives in the plugin; full data, single point |
+| `metno` | MET Norway: reachable worldwide, keyless, CC BY 4.0; default second fallback (no rain probability / visibility / UV) |
 | `openmeteo` | Open-Meteo: geocoding + forecast + air, free and keyless |
 | `custom` | Write a module that exports `fetchWeather` |
 
-Priority: `DSH_WEATHER_PROVIDER` env > `config.json` `provider` > `wttr`; failures fall back in `fallback` order.
+Priority: `DSH_WEATHER_PROVIDER` env > `config.json` `provider` > `wttr`; failures fall back in `fallback` order. **The default chain is `wttr → metno → openmeteo`**: wttr.in occasionally returns HTTP 500; the forecast host `api.open-meteo.com` is unreachable on some networks (e.g. mainland China, while the `geocoding-api` / `air-quality-api` subdomains still work); MET Norway is globally reachable and keyless, so it sits second to absorb wttr's short outages.
+
 ```json
 {
-  "provider": "openmeteo",
-  "fallback": ["wttr"],
+  "provider": "wttr",
+  "fallback": ["metno", "openmeteo"],
   "customModule": "$DSH_HOME/whale-weather/providers/my-provider.mjs"
 }
 ```
@@ -295,11 +297,12 @@ QQ_WEATHER_ALERT_ENABLED=false
 
 | Purpose | Service | Data sent |
 | --- | --- | --- |
-| Weather | [wttr.in](https://wttr.in) | city name or coordinates (coordinates when `lat`/`lon` are set) |
+| Weather (primary) | [wttr.in](https://wttr.in) | city name or coordinates (coordinates when `lat`/`lon` are set) |
+| Weather (fallback) | [MET Norway](https://www.met.no/) | latitude / longitude |
 | City lookup | [geocoding-api.open-meteo.com](https://open-meteo.com) | city name (skipped when coordinates are set) |
 | Air quality | [open-meteo.com](https://open-meteo.com) | latitude / longitude |
 
-No account, key or chat content is sent; the plugin collects no usage data. Both services are free and registration-less: wttr.in is community-run and may rate-limit; Open-Meteo's free tier is non-commercial only. MIT; weather data remains the property of the two services above.
+No account, key or chat content is sent; the plugin collects no usage data. All three services are free and registration-less: wttr.in is community-run and may rate-limit; Open-Meteo's free tier is non-commercial only; MET Norway (Norwegian Meteorological Institute) data is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), attributed to MET Norway. MIT; weather data remains the property of the three services above.
 
 ## Development
 ```bash
@@ -312,6 +315,7 @@ node scripts/demo.mjs <city> care          # caring version
 Layout:
 ```text
 lib/weather.js     wttr parsing + Chinese mapping + advice
+lib/metno.js       MET Norway fallback: symbol mapping + forecast parsing + 15-min cache
 lib/openmeteo.js   Open-Meteo: geocoding + forecast + air quality
 lib/providers.js   source abstraction: select / fall back / custom module
 lib/care.js        care layer: sensors → judge → voice
@@ -321,7 +325,7 @@ lib/alerts.js      alerts: levels + per-day dedupe
 lib/festivals.js   festivals / solar terms; lib/mood.js mood log
 lib/card.js        weather card SVG (720×980); lib/index.js dsh wiring
 lib/tools/*.js     one file per tool; scripts/ demo and asset rendering
-test/*.test.js     node --test suites (17 files)
+test/*.test.js     node --test suites (19 files)
 ```
 
 <details>
