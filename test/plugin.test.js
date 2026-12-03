@@ -1,4 +1,4 @@
-// 接线冒烟：7 个工具都必须注册上，且名字不能变（宿主提示词和 SAFE_EXACT 都按名字认）。
+// 接线冒烟：9 个工具都必须注册上，且名字不能变（宿主提示词和 SAFE_EXACT 都按名字认）。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { apply, name, inject } from '../lib/index.js'
@@ -17,6 +17,7 @@ test('plugin wiring', () => {
     'weather_mood',
     'weather_profile',
     'weather_reminder',
+    'weather_source',
   ])
   for (const tool of registered) {
     assert.equal(typeof tool.description, 'string')
@@ -29,8 +30,10 @@ test('plugin wiring', () => {
   assert.deepEqual(byName.get('weather_reminder').parameters.properties.action.enum, ['add', 'list', 'remove', 'due'])
   assert.deepEqual(byName.get('weather_mood').parameters.properties.action.enum, ['log', 'list', 'trend'])
   assert.deepEqual(byName.get('weather_profile').parameters.properties.action.enum, ['get', 'set'])
+  assert.deepEqual(byName.get('weather_source').parameters.properties.action.enum, ['status', 'probe', 'set', 'reset'])
   assert.equal(byName.get('weather_reminder').isConcurrencySafe({ action: 'due' }), false)
   assert.equal(byName.get('weather_alert').isConcurrencySafe({}), false)
+  assert.equal(byName.get('weather_source').isConcurrencySafe({}), false)
   assert.equal(byName.get('weather_mood').isConcurrencySafe({ action: 'list' }), false)
   assert.equal(byName.get('weather_profile').isConcurrencySafe({ action: 'get' }), false)
 

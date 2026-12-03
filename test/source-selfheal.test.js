@@ -40,10 +40,16 @@ globalThis.fetch = async (url) => {
   if (u.includes('air-quality-api.open-meteo.com')) {
     return new Response(JSON.stringify({ current: { european_aqi: 30, pm2_5: 10 } }), { status: 200 });
   }
+  if (u.includes('geocoding-api.open-meteo.com')) {
+    return new Response(JSON.stringify({ results: [{ latitude: 31.86, longitude: 117.28, name: '合肥', country: '中国' }] }), { status: 200 });
+  }
   return new Response('down', { status: 500 });
 };
 
 const { probeProviders, setProviderChain, resetProviderChain, fetchWeather } = await import('../lib/providers.js');
+const { register: registerSourceTool } = await import('../lib/tools/source.js');
+let sourceTool = null;
+registerSourceTool({ tools: { register: (tool) => { sourceTool = tool; } } });
 
 after(() => {
   globalThis.fetch = originalFetch;
@@ -134,4 +140,18 @@ test('source self-heal', async () => {
   // 11) provider=custom 但模块加载失败：early throw 也带自救指引
   writeCfg({ provider: 'custom', customModule: '/nonexistent/weather.mjs', fallback: [] });
   await assert.rejects(() => fetchWeather('X'), /weather_source/);
+
+  // 12) 工具层：execute 默认 status、probe 文本可复制、set/reset 生效
+  writeCfg({});
+  const statusDefault = (await sourceTool.execute({})).text;
+  assert.match(statusDefault, /当前生效链/);
+  const probeText2 = (await sourceTool.execute({ action: 'probe', city: '合肥' })).text;
+  assert.match(probeText2, /wttr/);
+  assert.match(probeText2, /weather_source\(action="set"/);
+  const setText2 = (await sourceTool.execute({ action: 'set', order: ['metno', 'wttr'] })).text;
+  assert.match(setText2, /metno/);
+  const statusAfter = (await sourceTool.execute({ action: 'status' })).text;
+  assert.match(statusAfter, /metno/);
+  await sourceTool.execute({ action: 'reset' });
+  assert.equal('provider' in readCfg(), false);
 });
