@@ -44,5 +44,29 @@ const old = [...entries, { id: 'old', at: new Date(2026, 9, 1, 9, 0).getTime(), 
 const short = M.moodTrend(old, { days: 7, now: new Date(2026, 10, 2, 23, 30) });
 assert(short.length === 2 && !short.some((d) => d.date === '2026-10-01'), '窗口外旧记录被排除');
 
-  nodeAssert.equal(total(), 11, '断言总数 11')
+// 趋势走向判断（≥4 天才给方向）
+assert(M.moodDirection([{ date: '2026-11-01', avg: 3, count: 1 }]) === null, '不足 4 天不给方向');
+const upTrend = [
+  { date: '2026-11-01', avg: 2, count: 1 },
+  { date: '2026-11-02', avg: 2.5, count: 1 },
+  { date: '2026-11-03', avg: 4, count: 1 },
+  { date: '2026-11-04', avg: 4.5, count: 1 },
+];
+assert(M.moodDirection(upTrend) === 'up' && M.moodSummary(upTrend).includes('回升'), '明显升高 → 近期状态在回升');
+const downTrend = [
+  { date: '2026-11-01', avg: 4.5, count: 1 },
+  { date: '2026-11-02', avg: 4, count: 1 },
+  { date: '2026-11-03', avg: 2.5, count: 1 },
+  { date: '2026-11-04', avg: 2, count: 1 },
+];
+assert(M.moodDirection(downTrend) === 'down' && M.moodSummary(downTrend).includes('回落'), '明显降低 → 近期状态有所回落');
+const flatTrend = [
+  { date: '2026-11-01', avg: 3.2, count: 1 },
+  { date: '2026-11-02', avg: 3.4, count: 1 },
+  { date: '2026-11-03', avg: 3.3, count: 1 },
+  { date: '2026-11-04', avg: 3.5, count: 1 },
+];
+assert(M.moodDirection(flatTrend) === 'flat' && M.moodSummary(flatTrend).includes('走势平稳'), '波动不大 → 近期走势平稳');
+
+  nodeAssert.equal(total(), 15, '断言总数 15')
 })

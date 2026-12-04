@@ -8,7 +8,7 @@
 <p align="center"><sub>dsh-whale-care · DeepSeek Harness 个人天气关心插件</sub></p>
 
 <p align="center">
-  <img alt="版本 0.9.1" src="https://img.shields.io/badge/version-0.9.1-2E5FD0?style=flat-square">
+  <img alt="版本 0.9.2" src="https://img.shields.io/badge/version-0.9.2-2E5FD0?style=flat-square">
   <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
   <img alt="支持 dsh 0.1.2 至 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square">
   <img alt="免费，无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">
@@ -176,10 +176,10 @@ dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
 示例输出（合肥 · 2026-11-03 快照）：
 
 ```text
-合肥 现在 13.8°C（体感 12.9°C），多云，湿度 78%，风 18km/h
+合肥 现在 13.8°C（体感 12.9°C），多云，湿度 78%，风 18km/h（3 级）
 空气质量 很差（AQI 83，PM2.5 62μg/m³）
-今天（11-03）13.2~19°C 多云，降雨概率 96%，风 18km/h
-明天（11-04）9~15°C 阴，降雨概率 100%，风 24km/h
+今天（11-03）13.2~19°C 多云，降雨概率 96%，风 18km/h（3 级）
+明天（11-04）9~15°C 阴，降雨概率 100%，风 24km/h（4 级）
 
 建议：
 · 降雨概率最高 100%，出门记得带伞

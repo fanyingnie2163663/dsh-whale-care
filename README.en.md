@@ -8,7 +8,7 @@
 <p align="center"><sub>dsh-whale-care · A personal weather-care plugin for DeepSeek Harness</sub></p>
 
 <p align="center">
-  <img alt="Version 0.9.1" src="https://img.shields.io/badge/version-0.9.1-2E5FD0?style=flat-square">
+  <img alt="Version 0.9.2" src="https://img.shields.io/badge/version-0.9.2-2E5FD0?style=flat-square">
   <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
   <img alt="Supports dsh 0.1.2 through 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square">
   <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">
@@ -178,10 +178,10 @@ Which day this week is coldest?
 Sample output (Hefei · 2026-11-03 snapshot):
 
 ```text
-合肥 现在 13.8°C（体感 12.9°C），多云，湿度 78%，风 18km/h
+合肥 现在 13.8°C（体感 12.9°C），多云，湿度 78%，风 18km/h（3 级）
 空气质量 很差（AQI 83，PM2.5 62μg/m³）
-今天（11-03）13.2~19°C 多云，降雨概率 96%，风 18km/h
-明天（11-04）9~15°C 阴，降雨概率 100%，风 24km/h
+今天（11-03）13.2~19°C 多云，降雨概率 96%，风 18km/h（3 级）
+明天（11-04）9~15°C 阴，降雨概率 100%，风 24km/h（4 级）
 
 建议：
 · 降雨概率最高 100%，出门记得带伞

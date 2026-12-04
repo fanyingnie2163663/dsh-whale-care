@@ -9,6 +9,8 @@ import { makeChecker } from './harness.js'
 // 旧文案把两个口径塞进一句「早上 19°C，下午 24°C，...，一天差 10°C」，读起来就是算错了。
 // 现在改成「区间 + 温差 + 穿衣建议」，这个单测锁住口径，也锁住温度带。
 import { buildCareBrief, outfitFor } from '../lib/care.js';
+import { alertTopicsForCare } from '../lib/tools/care.js';
+import { evaluateAlerts } from '../lib/alerts.js';
 
 const { ok: assert, total } = makeChecker()
 
@@ -140,11 +142,88 @@ const stormBrief = buildCareBrief(stormData, { nickname: '老爹' }, { now: new 
 assert(stormBrief.includes('16 点前后概率最高 90%'), '全天有雨时，把峰值时段补进同一句');
 
 const lidong = buildCareBrief(hourlyData, { nickname: '老爹' }, { now: new Date(2026, 10, 7, 9, 0) });
-assert(lidong.includes('今天是立冬'), '11-07 自动带出立冬');
+assert(lidong.includes('今天是立冬，正式入冬，早晚注意保暖。'), '11-07 自动带出立冬及节气贴士');
 const spring = buildCareBrief(hourlyData, { nickname: '老爹' }, { now: new Date(2026, 1, 17, 9, 0) });
 assert(spring.includes('今天是春节'), '2026-02-17 自动带出春节');
 const noFest = buildCareBrief(hourlyData, { nickname: '老爹' }, { now: new Date(2026, 10, 7, 9, 0), festival: false });
 assert(!noFest.includes('立冬'), 'festival=false 可以关掉节日句');
+
+// ── 0.9.2：风级 / 下雪 / 升温 / 大雾 / 开车与公交话术 ──────────────────
+const snowDrive = buildCareBrief(
+  { place: '合肥', now: { temp: 1, desc: '小雪', humidity: 70, wind: 32 }, days: [{ label: '今天', min: -1, max: 3, desc: '小雪', rain: 70, wind: 32 }, { label: '明天', min: -2, max: 11, desc: '晴', rain: 0, wind: 10 }] },
+  { nickname: '阿宁', commute: 'drive' },
+  { now: new Date(2026, 10, 3, 8, 0), festival: false },
+);
+assert(snowDrive.includes('今天有雪') && snowDrive.includes('防滑鞋') && snowDrive.includes('提前留出车距') && !snowDrive.includes('雪天路滑'), '雪天 + 开车提醒防滑与车距且不重复说雪天路滑');
+assert(snowDrive.includes('5 级（32km/h）') && snowDrive.includes('扶稳方向盘'), '大风带蒲福风级与开车横风提示');
+
+const snowBike = buildCareBrief(
+  { place: '合肥', now: { temp: 0, desc: '小雪', humidity: 70 }, days: [{ label: '今天', min: -2, max: 2, desc: '小雪', rain: 70, wind: 10 }] },
+  { nickname: '阿宁', commute: 'bike' },
+  { now: new Date(2026, 10, 3, 8, 0), festival: false },
+);
+assert(snowBike.includes('穿防滑鞋') && snowBike.includes('公交地铁') && !snowBike.includes('打滑'), '雪天 + 骑车合并提示且不重复打滑');
+
+const snowTransit = buildCareBrief(
+  { place: '合肥', now: { temp: 0, desc: '小雪', humidity: 70 }, days: [{ label: '今天', min: -2, max: 2, desc: '小雪', rain: 70, wind: 10 }] },
+  { nickname: '阿宁', commute: 'transit' },
+  { now: new Date(2026, 10, 3, 8, 0), festival: false },
+);
+assert(snowTransit.includes('等车注意保暖') && !snowTransit.includes('保暖防滑'), '雪天 + 公交不重复保暖防滑');
+
+const warmUp = buildCareBrief(
+  { place: '合肥', now: { temp: 10, desc: '晴', humidity: 50 }, days: [{ label: '今天', min: 6, max: 12, desc: '晴', rain: 0, wind: 8 }, { label: '明天', min: 10, max: 19, desc: '晴', rain: 0, wind: 8 }] },
+  { nickname: '阿宁' },
+  { now: new Date(2026, 10, 3, 20, 0), festival: false },
+);
+assert(warmUp.includes('比今天暖 7°C'), '显著升温时给出穿轻便些提醒');
+
+const fogDrive = buildCareBrief(
+  { place: '合肥', now: { temp: 12, desc: '大雾', humidity: 90, visibility: 0.6 }, days: [{ label: '今天', min: 9, max: 16, desc: '雾', rain: 10, wind: 6 }] },
+  { nickname: '阿宁', commute: 'drive' },
+  { now: new Date(2026, 10, 3, 8, 0), festival: false },
+);
+assert(fogDrive.includes('能见度约 0.6km') && fogDrive.includes('开雾灯') && (fogDrive.match(/能见度/g) ?? []).length === 1 && !fogDrive.includes('能见度不高'), '低能见度/大雾 + 开车提醒开雾灯且能见度只说一次');
+
+const thinFogDrive = buildCareBrief(
+  { place: '合肥', now: { temp: 12, desc: '薄雾', humidity: 90, visibility: 10 }, days: [{ label: '今天', min: 9, max: 16, desc: '薄雾', rain: 10, wind: 6 }] },
+  { nickname: '阿宁', commute: 'drive' },
+  { now: new Date(2026, 10, 3, 8, 0), festival: false },
+);
+assert(thinFogDrive.includes('今天有雾') && thinFogDrive.includes('开雾灯') && !thinFogDrive.includes('能见度') && !thinFogDrive.includes('10km'), '薄雾 10km 不输出能见度约 10km');
+
+const suppressedFog = buildCareBrief(
+  { place: '合肥', now: { temp: 12, desc: '大雾', humidity: 90, visibility: 0.6 }, days: [{ label: '今天', min: 9, max: 16, desc: '雾', rain: 10, wind: 6 }] },
+  { nickname: '阿宁', commute: 'drive' },
+  { now: new Date(2026, 10, 3, 8, 0), festival: false, suppressTopics: ['fog'] },
+);
+assert(!suppressedFog.includes('能见度约 0.6km') && !suppressedFog.includes('开雾灯'), 'suppressTopics 抑制大雾正文重复');
+
+const alertMix = {
+  now: { temp: 12, visibility: 0.6 },
+  air: { aqi: 80 },
+  days: [
+    { label: '今天', min: 10, max: 20, desc: '晴', rain: 10, wind: 10, precip: 0 },
+    { label: '明天', min: 2, max: 10, desc: '暴雨', rain: 90, wind: 10, precip: 30 },
+  ],
+};
+const mixTopics = alertTopicsForCare(evaluateAlerts(alertMix), alertMix);
+assert(mixTopics.has('fog') && mixTopics.has('aqi') && mixTopics.has('temp-drop') && !mixTopics.has('rain'), 'alertTopicsForCare 命中 fog/aqi/temp-drop，不误抑制明天的暴雨');
+
+const todayStorm = {
+  now: { temp: 22 },
+  air: null,
+  days: [{ label: '今天', min: 18, max: 25, desc: '暴雨', rain: 95, wind: 10, precip: 30 }],
+};
+const stormTopics = alertTopicsForCare(evaluateAlerts(todayStorm), todayStorm);
+assert(stormTopics.has('rain') && stormTopics.has('rain-peak'), '当日暴雨预警抑制正文 rain 与 rain-peak');
+
+const rainTransit = buildCareBrief(
+  { place: '合肥', now: { temp: 18, desc: '小雨', humidity: 85 }, days: [{ label: '今天', min: 15, max: 20, desc: '小雨', rain: 85, wind: 12 }] },
+  { nickname: '阿宁', commute: 'transit' },
+  { now: new Date(2026, 10, 3, 8, 0), festival: false },
+);
+assert(rainTransit.includes('等车打伞注意别湿鞋'), '公交地铁雨天提醒早点出门别湿鞋');
 
 const withReminders = buildCareBrief(hourlyData, { nickname: '老爹' }, {
   now: new Date(2026, 10, 1, 9, 0),
@@ -157,5 +236,5 @@ const manyReminders = buildCareBrief(hourlyData, { nickname: '老爹' }, {
 });
 assert(manyReminders.includes('等 4 条'), '超过 3 条提醒时用「等 N 条」收口');
 
-  nodeAssert.equal(total(), 41, '断言总数 41')
+  nodeAssert.equal(total(), 52, '断言总数 52')
 })

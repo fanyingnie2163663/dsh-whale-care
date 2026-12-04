@@ -42,4 +42,5 @@ test('plugin wiring', () => {
   assert.deepEqual(byName.get('weather_reminder').parameters.properties.days.items.enum, [1, 2, 3, 4, 5, 6, 7])
   assert.ok(byName.get('weather_reminder').parameters.properties.time.description.includes('HH:MM'))
   assert.ok(byName.get('weather_profile').parameters.properties.patch.properties.careTime.description.includes('HH:MM'))
+  assert.ok(byName.get('care_brief').description.includes('节日/节气计入其中'))
 })

@@ -22,6 +22,7 @@ const has = (type, level) => alerts.some((a) => a.type === type && a.level === l
 
 assert(has('rain', '橙'), '降水 61mm → 暴雨橙色');
 assert(has('wind', '红'), '风速 82km/h → 大风红色');
+assert(alerts.find((a) => a.type === 'wind')?.detail.includes('82km/h（9 级）'), '大风预警详情附带蒲福风级');
 assert(has('heat', '橙'), '最高 38°C → 高温橙色');
 assert(has('thunder', '黄'), '雷阵雨 → 雷电黄色');
 assert(has('coldwave', '红'), '24h 降温 16°C → 寒潮红色');
@@ -49,5 +50,5 @@ for (const a of alerts) console.log(' -', formatAlert(a));
 const thunderText = formatAlert(evaluateAlerts({ now: {}, air: null, days: [{ label: '今天', min: 10, max: 20, desc: '雷阵雨', rain: 50, wind: 10, precip: 0 }] })[0]);
 assert(thunderText.includes('天气现象为'), '雷电预警用「天气现象为」而不是双冒号');
 
-  nodeAssert.equal(total(), 12, '断言总数 12')
+  nodeAssert.equal(total(), 13, '断言总数 13')
 })

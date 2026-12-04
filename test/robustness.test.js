@@ -10,7 +10,7 @@ import { makeChecker } from './harness.js'
 // 只缺一两个字段时会把 "undefined°C"、"undefined现在" 发出去。天气接口偶尔就是会残缺，
 // 尤其是桥接直发路径，抛错会让当天那条关心直接消失。
 import { buildCareBrief } from '../lib/care.js';
-import { formatDetailed, numOrNull } from '../lib/weather.js';
+import { formatDetailed, numOrNull, windLevel } from '../lib/weather.js';
 import { formatAlert } from '../lib/alerts.js';
 import { describeReminder, evaluateWeatherReminder } from '../lib/reminders.js';
 import * as W from '../lib/weekly.js';
@@ -89,7 +89,23 @@ assert(clean(describeReminder({})), 'describeReminder({}) 不出现 undefined');
 const badAlert = formatAlert({ level: '红', title: '大风红色预警' });
 assert(badAlert.startsWith('🔴') && clean(badAlert), 'formatAlert 缺 detail/advice 时仍可读');
 
-  nodeAssert.equal(total(), 14, '断言总数 14（另有 4 条在 catch 分支里，只在失败时执行）')
+assert(
+  windLevel(null) === null && windLevel(0)?.label === '无风' && windLevel(18)?.label === '3 级'
+    && windLevel(82)?.label === '9 级' && windLevel(130)?.label === '12 级以上',
+  'windLevel 蒲福风级映射边界正确',
+);
+
+const roundedWindDetailed = formatDetailed({
+  place: '合肥',
+  now: { temp: 20, desc: '晴', wind: 38.6 },
+  days: [{ label: '今天', min: 15, max: 25, desc: '晴', wind: 49.6 }],
+});
+assert(
+  roundedWindDetailed.includes('39km/h（6 级）') && roundedWindDetailed.includes('50km/h（7 级）'),
+  'formatDetailed 风速先取整再映射蒲福风级',
+);
+
+  nodeAssert.equal(total(), 16, '断言总数 16（另有 4 条在 catch 分支里，只在失败时执行）')
 })
 
 // ── 周卡数据层（lib/weekly.js）────────────────────────────────────────
