@@ -38,3 +38,20 @@ test('judge: 必须说的事不被挤掉', () => {
   const result = judge([{ topic: 'rain', weight: 90 }], { limit: 0, must: [med] })
   assert.deepEqual(result.chosen, [med])
 })
+
+test('sensor: null 字段不当作 0°C 或 0% 湿度', () => {
+  const topics = collectWeatherSignals({
+    place: '合肥',
+    now: { temp: 18, humidity: null },
+    air: { aqi: null },
+    days: [{ label: '今天', min: null, max: 20, rain: null, wind: null }],
+  }).map((s) => s.topic)
+  assert.deepEqual(topics, [])
+})
+
+test('sensor: 欧洲 AQI 口径（普通 ≥61 / 鼻炎敏感 ≥41）', () => {
+  const base = { place: '合肥', now: { temp: 20, humidity: 55 }, days: [{ label: '今天', min: 15, max: 22, rain: 0, wind: 10 }] }
+  assert.ok(!collectWeatherSignals({ ...base, air: { aqi: 45 } }, {}).some((s) => s.topic === 'aqi'))
+  assert.ok(collectWeatherSignals({ ...base, air: { aqi: 45 } }, { notes: '有鼻炎' }).some((s) => s.topic === 'aqi'))
+  assert.ok(collectWeatherSignals({ ...base, air: { aqi: 65 } }, {}).some((s) => s.topic === 'aqi'))
+})

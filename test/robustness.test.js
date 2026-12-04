@@ -71,6 +71,17 @@ assert(detailed.includes('空气质量 较差') || detailed.includes('AQI 77'), 
 const partialNow = formatDetailed({ place: '合肥', now: { temp: 20 }, days: [] });
 assert(clean(partialNow), '只有温度、缺体感/湿度/风也能播报');
 
+const decimalDetailed = formatDetailed({
+  place: '合肥',
+  now: { temp: 16.2 },
+  days: [
+    { label: '今天', date: '11-03', min: 13.2, max: 23.4, desc: '多云', rain: null, wind: null },
+    { label: '明天', date: '11-04', min: 9.1, max: 17.6, desc: '阴', rain: null, wind: null },
+  ],
+});
+assert(!/\d+\.\d{4,}/.test(decimalDetailed) && decimalDetailed.includes('温差 10°C') && decimalDetailed.includes('低 6°C'), '小数温差与降温取整，不出现浮点长尾');
+assert(!decimalDetailed.includes('降雨概率 ?%') && !decimalDetailed.includes('风 ?km/h'), '缺失降雨概率/风力时省略对应字段，不吐 ?');
+
 // ── 其它格式化函数 ────────────────────────────────────────────
 assert(clean(formatAlert({})), 'formatAlert({}) 不出现 undefined');
 assert(clean(describeReminder({})), 'describeReminder({}) 不出现 undefined');
@@ -78,7 +89,7 @@ assert(clean(describeReminder({})), 'describeReminder({}) 不出现 undefined');
 const badAlert = formatAlert({ level: '红', title: '大风红色预警' });
 assert(badAlert.startsWith('🔴') && clean(badAlert), 'formatAlert 缺 detail/advice 时仍可读');
 
-  nodeAssert.equal(total(), 12, '断言总数 12（另有 4 条在 catch 分支里，只在失败时执行）')
+  nodeAssert.equal(total(), 14, '断言总数 14（另有 4 条在 catch 分支里，只在失败时执行）')
 })
 
 // ── 周卡数据层（lib/weekly.js）────────────────────────────────────────
@@ -283,6 +294,11 @@ const day = (md, max, min, extra = {}) => ({ label: md, date: md, min, max, desc
   writeLedger(']not json[')
   week.ok((await US.loadWeeklyUsage({ now })) === null, '坏 JSON 当没有，不抛错')
 
+  // 7) 快照字段显式 null → 不伪装成 0（但有其他非 null 字段时正常返回）
+  writeSnap({ version: 1, updatedAt: now.getTime() - hour, source: 'qq-report', week: { tokens: null, cost: 3.5, turns: null } })
+  const nullTokens = await US.loadUsageSnapshot({ now })
+  week.ok(nullTokens && nullTokens.tokens === null && nullTokens.cost === 3.5 && nullTokens.turns === null, 'tokens/turns 为 null 时不强转成 0')
+
   rmSync(home, { recursive: true, force: true })
   if (prevHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = prevHome
@@ -293,7 +309,7 @@ const day = (md, max, min, extra = {}) => ({ label: md, date: md, min, max, desc
     + ' · 温差最大 ' + r.weather.extremes.biggestSwing.value + '°（' + r.weather.extremes.biggestSwing.weekday + '）'
     + ' · 空气最差 AQI ' + r.weather.extremes.worstAir.value + '（' + r.weather.extremes.worstAir.weekday + '）')
 
-  nodeAssert.equal(week.total(), 67, '周卡断言总数 67')
+  nodeAssert.equal(week.total(), 68, '周卡断言总数 68')
 })
 
 test('null semantics', async () => {

@@ -88,14 +88,14 @@ test('weekly card', async (t) => {
   // 情绪线只画周一→今天：周四之后没有点、也没有空心圈
   assert(!circleOf(svg).some((c) => c.cy >= 532 && c.cx === WEEK_COLUMNS[3]), '周四（未来）不画情绪点')
   // 情绪最低那天 avg=2 → 导语走第 2 条（16 当量，按 572 宽度折成两行）
-  assert(svg.includes('周三 那天不太好，') && svg.includes('其他几天还行。'), '导语用第 2 条（折两行，行首不出标点）')
+  assert(svg.includes('周三那天不太好，') && svg.includes('其他几天还行。'), '导语用第 2 条（折两行，行首不出标点）')
   assert(svg.includes('最暖 周六 16°') || (svg.includes('最暖') && svg.includes('周六 16°')), '事实左：最暖 周六 16°')
   assert(svg.includes('情绪最低') && svg.includes('周三 2'), '事实中：情绪最低 周三 2')
   assert(svg.includes('本周 Token') && svg.includes('1.2M'), '事实右：1.2M（§10 格式）')
   assert(svg.includes('08:30 11 月 20 日 · 体检'), '提醒行：时间 + 时间表 + 内容')
   assert(svg.includes('08:00 每天 · 吃降压药'), '提醒行：每天')
   // 雨标只在有雨的天（周五 rain=55）
-  const rainMarks = [...svg.matchAll(/<line x1="([\d.]+)" y1="508"/g)].map((m) => Number(m[1]));
+  const rainMarks = [...svg.matchAll(/<line x1="([\d.]+)" y1="515"/g)].map((m) => Number(m[1]));
   assert(rainMarks.length === 3 && rainMarks.every((x) => x > WEEK_COLUMNS[3] && x < WEEK_COLUMNS[5]), '只有周五有 3 条雨标')
 
   // 导语第 5 条：没有 ≤2 分的日子、温差 <8、雨日 <3 → 记了 N 次 / 平均 X 分
@@ -247,17 +247,52 @@ test('weekly card', async (t) => {
     throw new Error('不该请求：' + text);
   };
   const dayOut = await tool.execute({ city: '芜湖' });
+  const lightDayOut = await tool.execute({ city: '芜湖', theme: 'light' });
   const fallbackOut = await tool.execute({ city: '芜湖', period: 'week' });
+
+  // open-meteo 失败时，周卡应继续尝试 metno 拿到 7 天折线
+  globalThis.fetch = async (url) => {
+    const text = String(url);
+    if (text.includes('geocoding-api')) {
+      return { ok: true, status: 200, json: async () => ({ results: [{ latitude: 31.86, longitude: 117.28, name: '芜湖', country: '中国' }] }) };
+    }
+    if (text.includes('air-quality')) return { ok: false, status: 503, json: async () => ({}) };
+    if (text.includes('api.open-meteo.com')) return { ok: false, status: 503, json: async () => ({}) };
+    if (text.includes('api.met.no')) {
+      const dates = ['2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24'];
+      const timeseries = [];
+      for (const date of dates) {
+        for (const h of [0, 6, 12, 18]) {
+          timeseries.push({
+            time: date + 'T' + String(h).padStart(2, '0') + ':00:00Z',
+            data: {
+              instant: { details: { air_temperature: h === 12 ? 15 : 5, relative_humidity: 60, wind_speed: 3 } },
+              next_1_hours: { summary: { symbol_code: 'clearsky_day' }, details: { precipitation_amount: 0 } },
+            },
+          });
+        }
+      }
+      return { ok: true, status: 200, json: async () => ({ properties: { timeseries } }) };
+    }
+    throw new Error('不该请求：' + text);
+  };
+  const metnoWeekOut = await tool.execute({ city: '芜湖', period: 'week' });
   globalThis.fetch = realFetch;
   t.mock.timers.reset();
   const dayFile = dayOut.text.match(/：(.+?\.svg)/)[1];
+  const lightDayFile = lightDayOut.text.match(/：(.+?\.svg)/)[1];
   const weekFile = fallbackOut.text.match(/：(.+?\.svg)/)[1];
+  const metnoWeekFile = metnoWeekOut.text.match(/：(.+?\.svg)/)[1];
   assert(existsSync(dayFile) && existsSync(weekFile), '两张卡都落盘了');
   const daySvg = readFileSync(dayFile, 'utf8');
+  const lightDaySvg = readFileSync(lightDayFile, 'utf8');
   const weekSvg = readFileSync(weekFile, 'utf8');
+  const metnoWeekSvg = readFileSync(metnoWeekFile, 'utf8');
+  assert(lightDaySvg.includes('#F6F1E8') && lightDaySvg.includes('#152230'), 'theme=light 生成浅色哑光纸日卡');
   assert(daySvg.includes('现在') === false && daySvg.includes('°') && !daySvg.includes('第 47 周'), 'period 默认仍是日卡');
   assert(weekSvg.includes('第 47 周') && weekSvg.includes('本周 Token') === false, 'period=week 走周卡（stub 没用量 → 无 token 格）');
   assert(weekSvg.includes('<polyline') && weekSvg.includes('周四'), '源只给 3 天时周卡自动补 open-meteo，画出了温度带折线（没退化成区间条）');
+  assert(metnoWeekSvg.includes('<polyline') && metnoWeekSvg.includes('周四'), 'open-meteo 失败时周卡兜底 metno，同样画出 7 天折线');
   delete process.env.DSH_WEATHER_PROVIDER;
 
   // ── 日卡逐字节不变（重构前抓的三个 sha）──────────────────────────────
@@ -275,12 +310,12 @@ test('weekly card', async (t) => {
   const evening = buildWeatherCardSvg(sampleData, sampleProfile, { now: at(2026, 11, 3, 20) })
   const morning = buildWeatherCardSvg(sampleData, sampleProfile, { now: at(2026, 11, 3, 8) })
   const light = buildWeatherCardSvg(sampleData, sampleProfile, { now: at(2026, 11, 3, 20), theme: 'light' })
-  assert(sha(evening) === 'c2bc92b406c5a8134f78c9e2c09f6c9222fedba745495cb0ea13c1d0571ff335', '日卡晚版逐字节不变')
-  assert(sha(morning) === '4b477054a074d3cfcd5d78e183ecc89f1bb52b7821b19162c4eeb9b5582401ee', '日卡早版逐字节不变')
-  assert(sha(light) === '7e2e1f86343917ab4178c0c4932bead12e3530f3161a265f95efabd1700d553b', '日卡浅色版逐字节不变')
+  assert(sha(evening) === '32513248a88628c703de24674cbd2c8eb4cc73f1f3cf40e5ed5e1cfb3ad8030c', '日卡晚版逐字节不变')
+  assert(sha(morning) === 'd43ad050bbbca7fd1ce44ec5e7df1e50232dbbad220316b13615b70971b641ee', '日卡早版逐字节不变')
+  assert(sha(light) === '492e4ad61d700cf6b546eeadf769e81b5abecaf633145986811f39687a8e41c1', '日卡浅色版逐字节不变')
 
   rmSync(home, { recursive: true, force: true })
   delete process.env.DSH_HOME
 
-  nodeAssert.equal(total(), 75, '断言总数 75')
+  nodeAssert.equal(total(), 77, '断言总数 77')
 })

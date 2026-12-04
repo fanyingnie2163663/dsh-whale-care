@@ -111,6 +111,8 @@ assert(advice.length <= 3, '建议最多三条，实际 ' + advice.length);
 assert(advice.every((line) => measureCardText(line, 36) <= CARD_ADVICE_MAX_WIDTH), '每条建议 ≤558px（单行）');
 assert(advice.every((line) => !line.endsWith('…')), '不许截断加省略号');
 assert(advice.length === 3, '本快照三条都装得下（穿衣 / 带伞 / 口罩）');
+const adviceBarMatch = /<line x1="48" y1="(\d+)" x2="48" y2="(\d+)"/.exec(late);
+assert(adviceBarMatch && Number(adviceBarMatch[2]) < 912, '晚版建议竖线底端严格留在页脚上方，不撞车');
 
 // 12. alert（BRIEF §9.3）：降雨不进 alert；AQI ≥ 100 时换竖线颜色，不添线
 assert(!early.includes('#FF6F61'), '降雨 96% 不触发 alert');
@@ -136,5 +138,5 @@ assert(texts(late).length <= 18, '晚版文本节点 ≤18，实际 ' + texts(la
   assert((await pruneCardDir(cardsDir, { keep: 10 })).length === 0, '没超上限时不动文件');
   rmSync(cardsDir, { recursive: true, force: true });
 
-  nodeAssert.equal(total(), 49, '断言总数 49')
+  nodeAssert.equal(total(), 50, '断言总数 50')
 })

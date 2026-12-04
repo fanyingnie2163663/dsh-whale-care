@@ -5,37 +5,103 @@
 <h1 align="center">Whale Care</h1>
 
 <p align="center"><strong>Weather advice that remembers who it’s for.</strong></p>
-<p align="center"><sub>dsh-whale-care · a personal weather-care plugin for DeepSeek Harness</sub></p>
+<p align="center"><sub>dsh-whale-care · A personal weather-care plugin for DeepSeek Harness</sub></p>
 
 <p align="center">
-  <img alt="Version 0.9.0" src="https://img.shields.io/badge/repo-0.9.0-2E5FD0?style=flat-square"> <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square"> <img alt="Supports dsh 0.1.2 through 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square"> <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
+  <img alt="Version 0.9.1" src="https://img.shields.io/badge/version-0.9.1-2E5FD0?style=flat-square">
+  <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
+  <img alt="Supports dsh 0.1.2 through 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square">
+  <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">
+  <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
 
-<p align="center"><a href="README.md">中文</a> · <b>English</b></p>
+<p align="center">
+  <a href="README.md">中文</a> · <b>English</b>
+</p>
 
-Forecasts, air quality, reminders and mood logs, turned into advice shaped by the user’s preferences. Free, no API key or account; preferences stay on the local machine.
+<p align="center">
+  <a href="#showcase">Showcase</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#cards--reminders">Cards &amp; Reminders</a> ·
+  <a href="#nine-tools">Nine Tools</a> ·
+  <a href="#sources--self-heal">Sources &amp; Self-Heal</a> ·
+  <a href="#optional-qq">Optional QQ</a> ·
+  <a href="#privacy--dev">Privacy &amp; Dev</a>
+</p>
 
-> The plugin’s user-facing output is currently Chinese. This English README documents the same behavior for readers and contributors.
+---
 
-## Install
+Forecasts, air quality, reminders, and mood logs, turned into advice shaped by the user’s habits. **Free, no API key, no account** — preferences, reminders, and mood entries stay strictly on the local machine.
 
-Requires Node.js `^22.19.0` or `>=24`, and dsh `0.1.2-rc.1` through `0.2.x`. dsh `0.3` is untested; the peer-dependency gate rejects incompatible versions.
+> The plugin’s generated user-facing copy is currently in Chinese. This English README documents the full architecture, contracts, and behavior for readers and contributors.
+
+## Showcase
+
+> **Work out what matters first, then say only what is actually useful.**
+
+<p align="center">
+  <img src="assets/screenshot-compare.png" width="664" alt="Raw weather data compared with personalized care output">
+</p>
+
+<p align="center">
+  <sub>Same weather snapshot, two ways to present it: raw API fields on the left, real profile-aware output on the right.</sub>
+</p>
+
+For the same day and profile (Hefei · 2026-11-03 20:00 · feels the cold, bikes, sensitive nose), `weather_care` produces:
+
+> 阿宁，晚上好。合肥现在 13.8°C（体感 12.9°C），多云，湿度 78%。
+> 明天 9~15°C。白天穿夹克或风衣，早晚棉服，围巾戴上。
+> 明天最高只有 15°C，比今天低 4°C，你怕冷，外套和长裤都别省。
+> 今晚有雨（96%），出门带把伞。骑车路滑，慢一点。
+> 空气很差（AQI 83），你鼻子敏感，明天口罩戴好。
+> 明天阴，降雨概率 100%，伞先放门口。早点休息，别熬太晚。
+
+- **Personal thresholds & wording**: nickname, cold/heat sensitivity, commute mode, umbrella habit, and health notes shape both trigger thresholds and phrasing.
+- **Time-aware tone**: commute care in the morning, tomorrow’s forecast and rest reminders after dusk — never sunscreen advice at night.
+- **No rules dump**: `care_brief` routes through a sensor → judge pipeline that caps output to the top 3 highest-impact signals.
+- **Local-only privacy**: profiles live in `$DSH_HOME/whale-weather/profile.json` and are never uploaded; weather lookups send only the city name or coordinates needed.
+
+<details>
+<summary>How preferences adjust wording and thresholds</summary>
+
+| Preference | Effect |
+| --- | --- |
+| `nickname` | Opens with the user’s preferred name |
+| `coldSensitive` | Warns on a 3°C drop, triggers keep-warm at ≤8°C, shifts clothing bands by -2°C |
+| `heatSensitive` | Heat warning at ≥28°C, shifts clothing bands by +2°C |
+| `commute` = `bike` | Rain warns about slippery roads; wind advises against fighting headwinds |
+| `commute` = `walk` | Rain warns to watch for puddles |
+| `hasUmbrella` = `false` | Rain reminds the user to pack one since they tend to forget |
+| `notes` with 鼻 / 咽 / 哮喘 / 过敏 | Triggers mask advice at European AQI ≥41 (instead of ≥61) |
+
+</details>
+
+## Quick Start
+
+### Install
+
+Requires Node.js `^22.19.0` or `>=24.0.0`, and DeepSeek Harness (`dsh`) `0.1.2-rc.1` through `0.2.x` (`0.3` is untested; the peer-dependency gate rejects incompatible versions).
 
 ```bash
 dsh plugin --profile web add dsh-whale-care
 ```
 
-Restart dsh after installing. To track the latest repository code:
+Restart `dsh` after installing. To track the latest repository code directly:
 
 ```bash
 dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
 ```
 
-> **Proactive messages require a host scheduler.** With dsh alone, all nine tools work, but the plugin does not push in the background. Daily care and on-time reminders need qq-bridge or your own scheduler to wake the agent.
+> **About proactive messages**: With `dsh` alone, all 9 tools work immediately, but the plugin does not run background timers on its own. Connecting `qq-bridge` or your own host scheduler enables scheduled daily care, on-time reminders, and alerts.
 
-## Quick start
+| Setup | Capabilities | Proactive push? |
+| --- | --- | --- |
+| `dsh` only | All 9 tools available | No; evaluated only when the agent runs |
+| `dsh` + `qq-bridge` / host scheduler | All 9 tools + scheduled wake-ups (allowlist required) | Yes; daily care, reminders, and alert windows follow host config |
 
-Start by telling it about the user:
+### Natural Usage
+
+Start by telling the agent about the user:
 
 ```text
 Remember: I'm in Hefei, call me A-Ning, I feel the cold, I bike to work, and I have a sensitive nose.
@@ -44,84 +110,73 @@ Remember: I'm in Hefei, call me A-Ning, I feel the cold, I bike to work, and I h
 Then ask naturally:
 
 ```text
-Umbrella today?
+Do I need an umbrella today?
 What should I wear tomorrow?
 Which day this week is coldest?
 ```
 
-- **The city belongs to the user**: without one, the plugin says it cannot decide instead of silently using a default. For a one-off change, ask “Umbrella in Shanghai today?”
-- **Travel without replacing home**: `travelCity` and `travelUntil` temporarily override the city, then revert automatically.
-- **An optional morning message**: with a scheduling host, use `dailyCare` and optionally `careTime`; without a fixed time, the host uses its routine window.
+- **City belongs to the user**: without a configured city or coordinates, the plugin states it cannot decide rather than silently guessing a default city. One-off city queries work inline (“Umbrella in Shanghai today?”).
+- **Travel without overwriting home**: `travelCity` and `travelUntil` (defaults to 3 days) temporarily override the city and auto-revert when expired, temporarily resolving by city name instead of using home coordinates.
+- **Optional morning care**: configure `dailyCare` and optionally `careTime` (`HH:MM`); if `careTime` is unset, the host scheduler uses its routine window.
 
-## Why not just query the weather?
+## Cards & Reminders
 
-> Work out what matters, then say only the useful part.
+### Daily Weather Card & Weekly Review Card
 
-- **Personal wording**: nickname, cold/heat sensitivity, commute, umbrella and health notes affect both wording and thresholds.
-- **Time-aware**: commute care in the morning, tomorrow’s forecast and rest at night; no sunscreen advice after dark.
-- **No rules dump**: the brief keeps at most three high-impact items; the full report remains available when needed.
-- **Local preferences**: the profile lives in `$DSH_HOME/whale-weather/profile.json` and is never uploaded. Weather queries send only the necessary city or coordinates; see “Privacy and license”.
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshot-card.png" width="340" alt="Daily weather card">
+      <br>
+      <sub><b>Daily Weather Card</b> (<code>period: "day"</code>)<br>720×980 SVG · Horizon range bar + today/tomorrow + up to 3 single-line tips</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshot-week.png" width="340" alt="Weekly review card">
+      <br>
+      <sub><b>Weekly Review Card</b> (<code>period: "week"</code>)<br>Dual-direction ISO week: forecast right (today→Sun), mood left (Mon→today)</sub>
+    </td>
+  </tr>
+</table>
 
-| Setup | What works | Proactive messages? |
-| --- | --- | --- |
-| dsh only | all nine tools | No; checks happen only while the agent is running |
-| dsh + configured qq-bridge | all nine tools + scheduled wake-ups (allowlist required) | Yes; reminder, alert and daily-care timing follows host configuration |
+- **Daily Card**: Supports early (`05:30–17:30`) / late (`17:30+` promotes tomorrow into a banner) layouts and `dark` / `light` matte-paper themes (`theme: "dark" | "light"`). Saved to `$DSH_HOME/whale-weather/cards/weather-*.svg` (automatically keeps the latest 50 cards); hosts can convert via `ffmpeg` to PNG.
+- **Weekly Review Card**: Aggregates weekly weather extremes, daily mood averages, weekly token usage (preferring `$DSH_HOME/whale-weather/usage.json`, falling back to `$DSH_HOME/.dshw-usage.json`, or omitting the cell cleanly if absent), and remaining weekly reminders. Seven-day temperature curves automatically fall back from 3-day `wttr` to `open-meteo` and `metno`, or gracefully degrade to a range bar if fewer than 4 days are available.
 
-## What it sounds like
+### On-Time Reminders & Mood Tracking
 
-<img src="assets/screenshot-compare.png" width="664" alt="Raw weather data compared with personalized care output">
+<p align="center">
+  <img src="assets/screenshot-reminder.png" width="460" alt="Reminder timeline">
+</p>
 
-<sub>The same weather, two ways: raw API fields on the left, real profile-aware output on the right.</sub>
+<p align="center">
+  <sub>Two reminder triggers on one timeline: weather conditions evaluated at fire time (e.g., rain ≥40%), and fixed daily/periodic items.</sub>
+</p>
 
-For the same day and profile (Hefei · 2026-11-03 · feels the cold, bikes, sensitive nose), the actual output is:
+- **Unified Reminder Engine (`weather_reminder`)**: Each reminder pairs a schedule, trigger, and message. Supports **daily / weekdays (`days`) / one-off (`date`) / yearly (`yearly`, leap-day `02-29` fires on `02-28` in non-leap years)** schedules, plus 5 weather triggers (`rain`, `tempDrop`, `wind`, `swing`, `aqi`). Deduplicated per day with a 2-hour catch-up window; if weather data is temporarily unavailable, weather reminders stay **unconsumed** for retry rather than being silently dropped.
+- **Mood Log & Trend (`weather_mood`)**: Logs explicit user-provided 1–5 scores (1=poor, 5=great; never infers scores automatically). `log` records, `list` shows the last 10 entries, `trend` summarizes recent daily averages; stores up to 500 entries in `mood.json`.
 
-> 阿宁，晚上好。
-> 合肥现在 13.8°C（体感 12.9°C），多云，湿度 78%。
-> 明天 9~15°C。
-> 白天穿夹克或风衣，早晚棉服，围巾戴上。
-> 明天最高只有 15°C，比今天低 4°C，你怕冷，外套和长裤都别省。
-> 今晚有雨（96%），出门带把伞。
-> 骑车路滑，慢一点。
-> 空气很差（AQI 83），你鼻子敏感，明天口罩戴好。
-> 明天阴，降雨概率 100%，伞先放门口。
-> 早点休息，别熬太晚。
+## Nine Tools
+
+| Tool | When to use |
+| --- | --- |
+| `weather` | Full report: current weather, AQI, 1–7 day forecast, general advice, and alerts |
+| `weather_care` | Complete, profile-aware caring message ready to send |
+| `care_brief` | Concise brief: up to 3 high-impact priorities plus today’s reminders/festivals |
+| `weather_profile` | Read/write city, travel city, coordinates, nickname, sensitivities, commute, umbrella, notes, and daily care |
+| `weather_reminder` | Add, list, remove, or evaluate due reminders (daily / weekday / one-off / yearly / weather-triggered) |
+| `weather_alert` | Locally estimated severe-weather alerts across 8 categories (deduplicated daily; `peek=true` previews) |
+| `weather_card` | Generate 720×980 SVG daily weather card or weekly review card (`dark` / `light` themes) |
+| `weather_mood` | Log explicit mood scores (1–5), list recent entries, or summarize multi-day trends |
+| `weather_source` | Source self-heal: inspect `status`, `probe` built-in sources, `set` provider order, or `reset` to default |
 
 <details>
-<summary>How preferences change the wording</summary>
+<summary>What the detailed report contains (weather tool)</summary>
 
-| Preference | Effect |
-| --- | --- |
-| `nickname` | Opens with the name the user wants to be called |
-| `coldSensitive` | Warns at a 3°C drop, keeps-warm at ≤8°C |
-| `heatSensitive` | Heat warning at 28°C |
-| `commute` = `bike` | Rain: slippery roads; wind: do not fight the headwind |
-| `commute` = `walk` | Rain: avoid the puddles |
-| `hasUmbrella` = false | Rain: “you always forget your umbrella, put one in your bag” |
-| `notes` with 鼻 / 咽 / 哮喘 / 过敏 | Poor air: sensitive nose, keep the mask on |
-
-</details>
-
-## Nine tools
-
-| Tool | When to use it |
-| --- | --- |
-| `weather` | Full data: current weather, air quality, forecast and general advice |
-| `weather_care` | A complete, profile-aware message ready to send |
-| `care_brief` | A short brief: at most three priorities plus today’s due reminders |
-| `weather_profile` | Read/write city, nickname, cold/heat, commute, umbrella, notes and daily care |
-| `weather_reminder` | Daily / weekdays / one-off / yearly reminders, optionally weather-conditioned |
-| `weather_alert` | Locally estimated severe-weather alerts, deduplicated per type and day |
-| `weather_card` | Generate a daily weather card or weekly review (720×980 SVG) |
-| `weather_mood` | Log mood scores and review recent entries and trends |
-| `weather_source` | Source self-heal: probe built-in sources, switch to a working one, or reset the chain |
-
-<details>
-<summary>What the report contains</summary>
-
-- Current temperature / feels-like / condition / humidity / wind / visibility, plus AQI + PM2.5 + five levels;
-- Three days of high/low, condition, chance of rain, wind; at most 4 advice lines, only when relevant (rain ≥40%, wind ≥30km/h, swing ≥10°C, drop ≥5°C, low ≤5°C, UV ≥6, AQI band); Chinese condition mapping ships 40+ WWO entries, since wttr's `lang_zh` does not actually translate.
+- Current temperature / feels-like / condition / humidity / wind / visibility, plus European AQI + PM2.5 + 5-tier rating;
+- 1–7 day forecast (high/low, condition, rain probability, wind speed; fields unavailable on a fallback like `metno` are cleanly omitted instead of printing `?%`); up to 4 relevant advice lines;
+- Ships 40+ Chinese WWO mappings and 20+ MET Norway / WMO mappings.
 
 Sample output (Hefei · 2026-11-03 snapshot):
+
 ```text
 合肥 现在 13.8°C（体感 12.9°C），多云，湿度 78%，风 18km/h
 空气质量 很差（AQI 83，PM2.5 62μg/m³）
@@ -136,70 +191,70 @@ Sample output (Hefei · 2026-11-03 snapshot):
 </details>
 
 <details>
-<summary>Parameters and fields</summary>
+<summary>Profile parameters, travel override & coordinate positioning</summary>
 
-`weather` and `weather_care` take `city` (defaults to the profile city) and `days`: `weather` supports 1~7 days, while `weather_care` supports 1~3; both default to 3. Fields of `weather_profile`:
+`weather`, `weather_care`, and `care_brief` accept optional `city` and `days` (`1–7` for `weather`, `1–3` for `weather_care` / `care_brief`). `weather_card` accepts `period` (`day` / `week`) and `theme` (`dark` / `light`).
 
-| Field | Meaning |
+`weather_profile` `patch` fields:
+
+| Field | Description |
 | --- | --- |
 | `city` | Default city |
-| `lat` / `lon` | Latitude / longitude in decimal degrees (both or neither): district / point precision, see "Locate by coordinates" below |
-| `location` | A pasted coordinate string such as `31.8639,117.2808`; same as giving `lat` and `lon` |
-| `nickname` | What the user wants to be called |
-| `coldSensitive` | Warns at a 3°C drop, keeps-warm at ≤8°C |
-| `heatSensitive` | Heat warning at 28°C |
+| `lat` / `lon` | Decimal coordinates (must be paired) for district/point-level lookup |
+| `location` | Pasted coordinate string (e.g. `31.8639,117.2808`), equivalent to setting both `lat` and `lon` |
+| `travelCity` / `travelUntil` | Temporary travel city & end date (`YYYY-MM-DD`); auto-reverts after expiration, or pass `""` to clear |
+| `nickname` | Preferred name |
+| `coldSensitive` / `heatSensitive` | Cold/heat sensitivity flags |
 | `commute` | `walk` / `bike` / `transit` / `drive` / `none` |
 | `hasUmbrella` | Whether the user carries an umbrella |
-| `notes` | Health notes, e.g. 有鼻炎 |
-| `dailyCare` | The morning message; `false` turns it off (read by the host scheduler; the plugin itself has no timer) |
-| `careTime` | Fixed time `HH:MM`; unset follows the routine (same: host-scheduled) |
+| `notes` | Health notes (e.g. 有鼻炎, 哮喘) |
+| `dailyCare` / `careTime` | Morning care toggle and `HH:MM` target time (executed by host scheduler) |
 
-Travel adds `travelCity` (used first for forecasts) and `travelUntil` (last day; reverts the next day). While travelling the city name is resolved again (custom coordinates belong to home and do not travel with you).
+**District / point-level coordinates:** Chinese district names (e.g. 蜀山区, 朝阳区) often miss Open-Meteo’s geocoder, so coordinates are the reliable path:
 
-**Locate by coordinates (district / point).** Chinese district names (蜀山区 / 朝阳区) are not in Open-Meteo's geocoder, so coordinates are the reliable way to get district-level data.
-
-| Where to get them | How |
+| Source | How to copy |
 | --- | --- |
-| Amap / Baidu / Tencent Maps apps | Long-press a place → details / share → copy coordinates (looks like `31.8639,117.2808`) |
-| Google Maps | Right-click a place → copy coordinates |
-| Web tools (e.g. latlong.net) | Search a place, copy the result |
+| Amap / Baidu / Tencent Maps | Long-press spot → Details / Share → Copy coordinates (`31.8639,117.2808`) |
+| Google Maps / web tools | Right-click → Copy coordinates, or search on latlong.net |
 
-- Usage: give `weather_profile` the pair `lat` / `lon`, or paste a string into `location`; `describe` then echoes `坐标 31.8639, 117.2808（自定义）`, and one resolved from the city name shows `（由城市名解析）`;
-- **Honest precision**: Open-Meteo's grid is roughly 1–11 km; neighbouring districts usually differ by only 1–2°C, and **air quality is likely to land in the same grid cell too** (an industrial estate and a park usually share one). Coordinates pay off at positions that straddle cells — city edges, mountains, lakesides, suburbs — where the value can differ by a whole cell from downtown;
-- Coordinates from Amap / Tencent are GCJ-02 and from Baidu are BD-09, offset by 100–700 m from the WGS-84 the weather services use — this does not affect results (a few hundred metres lands in the same grid cell), but do not treat the numbers as raw WGS-84;
-- When a city name cannot be resolved the plugin says so and points to a broader city name or setting `lat` / `lon`.
+- **Precision note**: Weather model grids span ~1–11 km, so adjacent districts usually differ by 1–2°C and share air-quality cells. Coordinates help most at cell boundaries (suburbs, lakesides, mountains, city edges).
+- **Datum offset**: GCJ-02 (Amap/Tencent) and BD-09 (Baidu) offsets of 100–700 m against WGS-84 stay well within a single weather grid cell.
 
 </details>
 
 <details>
-<summary>Alert thresholds</summary>
+<summary>Local severe-weather alert thresholds (weather_alert)</summary>
 
-| Type | Yellow / orange / red |
+| Type | Yellow / Orange / Red |
 | --- | --- |
-| Rainstorm | precipitation 25 / 50 / 100 mm |
-| Gale | wind 50 / 62 / 75 km/h |
-| Heat | high 35 / 37 / 40°C |
-| Cold | low -10 / -20°C (orange / red) |
+| Rainstorm | Precipitation 25 / 50 / 100 mm |
+| Gale | Wind 50 / 62 / 75 km/h |
+| Heat | High 35 / 37 / 40°C |
+| Cold | Low -10 / -20°C (orange / red) |
 | Cold wave | 24h drop 8 / 12 / 16°C |
-| Thunder · dust | condition text contains 雷 / 沙尘 (yellow) |
-| Fog | visibility ≤1km yellow, ≤0.5km orange |
-| Air pollution | AQI 60 / 80 / 100 (European AQI scale) |
+| Thunder · Dust | Condition contains 雷 / 沙尘 (yellow) |
+| Fog | Visibility ≤1km yellow, ≤0.5km orange |
+| Air pollution | European AQI 60 / 80 / 100 |
 
-Local estimates from the forecast, not official warnings; one level per type per day.
+Estimated locally from forecast data (not official meteorological warnings); deduplicated to the highest level per type per day.
 
 </details>
 
-<details>
-<summary>Switching sources</summary>
+## Sources & Self-Heal
+
+Built-in 3-tier keyless weather fallback chain: **`wttr → metno → openmeteo`** (12s per-source timeout, 45s total budget):
 
 | Source | Notes |
 | --- | --- |
-| `wttr` (default) | wttr.in; Chinese mapping lives in the plugin; full data, single point |
-| `metno` | MET Norway: reachable worldwide, keyless, CC BY 4.0; default second fallback (no rain probability / visibility / UV) |
-| `openmeteo` | Open-Meteo: geocoding + forecast + air, free and keyless |
-| `custom` | Write a module that exports `fetchWeather` |
+| `wttr` (default) | wttr.in — richest current fields (rain %, visibility, UV) with 40+ local Chinese mappings; up to 3 days |
+| `metno` (default 2nd) | MET Norway Locationforecast 2.0 — globally reachable, keyless, CC BY 4.0, 15-min coordinate cache, up to 7 days (no rain %, visibility, or UV) |
+| `openmeteo` | Open-Meteo geocoding + 7-day forecast + hourly air quality (`api.open-meteo.com` may be unreachable on some restricted networks) |
+| `custom` | User-supplied `.mjs` module inside `$DSH_HOME/whale-weather/providers/` exporting `fetchWeather` |
 
-Priority: `DSH_WEATHER_PROVIDER` env > `config.json` `provider` > `wttr`; failures fall back in `fallback` order. **The default chain is `wttr → metno → openmeteo`**: wttr.in occasionally returns HTTP 500; the forecast host `api.open-meteo.com` is unreachable on some networks (e.g. mainland China, while the `geocoding-api` / `air-quality-api` subdomains still work); MET Norway is globally reachable and keyless, so it sits second to absorb wttr's short outages.
+<details>
+<summary>Source configuration, security boundary & self-heal workflow</summary>
+
+Priority: `DSH_WEATHER_PROVIDER` env > `$DSH_HOME/whale-weather/config.json` > default `wttr`.
 
 ```json
 {
@@ -209,44 +264,24 @@ Priority: `DSH_WEATHER_PROVIDER` env > `config.json` `provider` > `wttr`; failur
 }
 ```
 
-A custom module **must** live inside `$DSH_HOME/whale-weather/providers/` (`customModule` may only point at a file in that directory, checked via realpath) — so a writable preference directory never becomes arbitrary local code execution.
-
-A custom source only needs the shared shape (see the header of `lib/providers.js`):
-```js
-export async function fetchWeather(city, { days = 3 } = {}) {
-  return {
-    place: city,
-    now: { temp: 20, feels: 19, desc: '晴', humidity: 55, wind: 8, visibility: 10, uv: 4 },
-    air: { aqi: 45, pm25: 20 },
-    days: [{ label: '今天', date: '10-30', min: 12, max: 22, desc: '晴', rain: 10, wind: 12 }],
-  };
-}
-```
+- **Custom module boundary**: `customModule` is verified via `realpath` to reside strictly inside `$DSH_HOME/whale-weather/providers/`, preventing arbitrary code execution from a writable config directory.
+- **Self-heal (`weather_source`)**:
+  1. When weather tools report that all sources failed, call `weather_source(action="probe")` to test built-in sources concurrently (8s per source, no new third-party domains);
+  2. Call `weather_source(action="set", order=["metno", "wttr", "openmeteo"])` using working sources and retry;
+  3. If every source is down, fall back to the host’s safe web search/fetch, **clearly citing the temporary source without inventing numbers**;
+  4. `weather_source(action="reset")` restores the default chain. If `DSH_WEATHER_PROVIDER` / `DSH_WEATHER_FALLBACK` env overrides exist, `set` returns an explicit warning.
 
 </details>
 
 <details>
-<summary>Weather-source self-heal</summary>
+<summary>Optional host impression snapshot (user-context.json)</summary>
 
-When every source (wttr / metno / openmeteo / a custom module) fails at once, the agent can still recover the day's weather on its own:
+The plugin optionally reads `$DSH_HOME/whale-weather/user-context.json` written by companion host plugins (read-only, never required):
 
-1. When `weather` / `weather_care` / `care_brief` report "all weather sources failed", call `weather_source` with `action="probe"` (optionally `city`) to see which sources work, their latency and a sample temperature;
-2. Call `action="set"` with an `order` of working sources (e.g. `["metno","wttr","openmeteo"]`), then retry the weather tool;
-3. If none work, use the host's existing safe web search/fetch to look up the real weather temporarily (on qq-bridge: `mcp__web-search-safe__web_search` / `web_fetch`) — **state that it is a temporary source, never invent numbers, never pretend a card was generated**;
-4. `action="reset"` restores the default chain `wttr → metno → openmeteo`.
+- Explicit fields in `profile.json` always take precedence; the snapshot only fills missing commute, cold/heat, and health note fields;
+- Snapshots with `version !== 1`, missing `updatedAt`, or older than 7 days are ignored;
+- Uses strict keyword extraction and text sanitization (strips control chars and markup), never injecting raw external text directly into messages.
 
-- Switching only writes `provider` / `fallback` in `$DSH_HOME/whale-weather/config.json`; `customModule` and unknown keys are preserved, and no new code is ever written or enabled.
-- The env vars `DSH_WEATHER_PROVIDER` / `DSH_WEATHER_FALLBACK` take precedence over config: when present, `set` returns a warning and the change takes effect once they are removed.
-- Probing only hits the built-in sources (same domains as normal fetching, one request per source, 8s per source) and never contacts a new third-party domain.
-
-</details>
-
-<details>
-<summary>Host impressions</summary>
-
-Definition: **a read-only impression snapshot** written by another plugin to `$DSH_HOME/whale-weather/user-context.json`; this plugin only reads it, never writes back, and never requires it.
-
-- `profile.json` wins; the snapshot only fills missing fields (commute, cold/heat, health notes); `version` not 1, missing `updatedAt`, or older than 7 days is ignored (a copied sample will expire — write `Date.now()` when producing the file); keyword matching only, no guessing, and writing the snapshot is the host's job.
 ```json
 {
   "version": 1,
@@ -264,35 +299,11 @@ Definition: **a read-only impression snapshot** written by another plugin to `$D
 
 </details>
 
-## Card and reminders
-<p align="center"><img src="assets/screenshot-card.png" width="384" alt="Weather card"></p>
-
-Not a dashboard: one card with today, tomorrow, and at most three suggestions.
-
-- Current temperature, today's range, swing / rain / air, clothing and umbrella, tomorrow; saved to `$DSH_HOME/whale-weather/cards/weather-*.svg`, and the host converts it with `ffmpeg` (no ffmpeg or fonts gives a readable error, text still works).
-
-<sub>A 720×980 weather card; the host turns it into an image and sends it.</sub>
-
-<p align="center"><img src="assets/screenshot-week.png" width="384" alt="Weekly review card"></p>
-
-The weekly card (`weather_card` with `period: "week"`): inside one ISO week the temperature grows right (today → Sunday) and the mood line grows left (Monday → today); the last cell is this week's token usage (omitted entirely — and the fact band drops back to two cells — when there is no usage snapshot and no local ledger). A seven-day temperature band needs a source that can return seven days (open-meteo); a three-day source degrades it to a single range bar and keeps the rest.
-
-<sub>Same frozen sample: Hefei · 2026-11-18.</sub>
-
-A reminder is not a separate thing: it is the same card in time form.
-
-<img src="assets/screenshot-reminder.png" width="384" alt="Reminders on time">
-
-- One reminder = time + trigger + content; weather conditions are evaluated when it fires; four schedules (daily / weekdays `days` / one-off `date` / yearly `yearly`); stored in `reminders.json`, no repeats per day, 2-hour catch-up.
-
-<sub>Fires on time: umbrella, pills, birthdays, only when it matches.</sub>
-
-Mood: `weather_mood` turns "how was today" into a trend you can look back on; `action=log` scores 1~5 (1=poor, 5=great), `action=list` last 10, `action=trend` daily averages; `mood.json`, at most 500 entries.
-
-Daily care: **the plugin only stores the two fields; whether and when to send is the host's job.** With qq-bridge (or your own scheduler), the host reads `dailyCare` / `careTime` from `profile.json` every morning and calls `weather_care` at that time or at a routine window. With plain dsh and no scheduler there is no proactive push — only a check when the agent happens to wake up.
-
 ## Optional QQ
-Only needed if you want the agent to talk on QQ; plain dsh can skip this whole section. The plugin does not depend on qq-bridge; the bridge is an optional host that adds a runtime tool allowlist and scheduled wake-ups. Its `qq-chat-v2` preset rejects non-MCP tools by default, so add the nine names to `SAFE_EXACT`:
+
+Only needed if you run the agent through `qq-bridge`; plain `dsh` users can skip this section.
+
+`qq-bridge`’s `qq-chat-v2` preset blocks non-MCP tools unless listed in `SAFE_EXACT`. Add the 9 tool names and restart `dsh`:
 
 ```js
 const SAFE_EXACT = new Set([
@@ -303,7 +314,7 @@ const SAFE_EXACT = new Set([
 ])
 ```
 
-Restart dsh afterwards, otherwise the model gets `工具 "weather" 不在 QQ 桥接白名单内`. Host-side schedules are set with environment variables:
+Configure host-side scheduled push via environment variables:
 
 ```text
 QQ_WEATHER_ALERT_TIMES=07:00,18:00
@@ -311,57 +322,66 @@ QQ_WEATHER_ALERT_TARGET=private:123456789
 QQ_WEATHER_ALERT_ENABLED=false
 ```
 
-## Privacy and license
+## Privacy & Dev
 
-| Purpose | Service | Data sent |
+### Privacy & Data Attribution
+
+| Purpose | Service | Data Sent |
 | --- | --- | --- |
-| Weather (primary) | [wttr.in](https://wttr.in) | city name or coordinates (coordinates when `lat`/`lon` are set) |
-| Weather (fallback) | [MET Norway](https://www.met.no/) | latitude / longitude |
-| City lookup | [geocoding-api.open-meteo.com](https://open-meteo.com) | city name (skipped when coordinates are set) |
-| Air quality | [open-meteo.com](https://open-meteo.com) | latitude / longitude |
+| Weather (primary) | [wttr.in](https://wttr.in) | City name or coordinates (when `lat`/`lon` are set) |
+| Weather (fallback) | [MET Norway](https://www.met.no/) | Latitude / longitude |
+| Geocoding | [geocoding-api.open-meteo.com](https://open-meteo.com) | City name (skipped when coordinates are set) |
+| Air quality | [air-quality-api.open-meteo.com](https://open-meteo.com) | Latitude / longitude |
 
-No account, key or chat content is sent; the plugin collects no usage data.
+No accounts, API keys, telemetry, or chat logs are transmitted. All upstream services are free and keyless: wttr.in is community-operated and may rate-limit; Open-Meteo’s free tier is for non-commercial use; MET Norway data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), attributed to Norwegian Meteorological Institute / MET Norway. Plugin code is MIT-licensed.
 
-`weather_source` probes hit the same built-in sources as normal fetching: the configured city name or coordinates are sent to the corresponding service only when you or the agent explicitly call it, and no new third-party domain is contacted.
+### Development & Layout
 
-All three services are free and registration-less: wttr.in is community-run and may rate-limit; Open-Meteo's free tier is non-commercial only; MET Norway (Norwegian Meteorological Institute) data is published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), attributed to MET Norway. MIT; weather data remains the property of the three services above.
-
-## Development
 ```bash
-npm run check                             # types + lint + tests, no network needed
-node scripts/demo.mjs                     # detailed report (city from profile.json)
-node scripts/demo.mjs <city>               # detailed report (city given inline)
-node scripts/demo.mjs <city> care          # caring version
+npm run check                               # TypeScript check + oxlint + offline unit tests
+node scripts/demo.mjs                       # Detailed report (reads city from profile.json)
+node scripts/demo.mjs 合肥 care             # Caring output demo
+node scripts/render-readme-assets.mjs       # Re-render README screenshots and icon PNG
 ```
 
-Layout:
 ```text
-lib/weather.js     wttr parsing + Chinese mapping + advice
-lib/metno.js       MET Norway fallback: symbol mapping + forecast parsing + 15-min cache
-lib/openmeteo.js   Open-Meteo: geocoding + forecast + air quality
-lib/providers.js   source abstraction: select / fall back / custom module
-lib/care.js        care layer: sensors → judge → voice
-lib/profile.js     preferences; lib/user-context.js host impressions
-lib/reminders.js   reminder engine: schedules, dedupe, conditions
-lib/alerts.js      alerts: levels + per-day dedupe
-lib/festivals.js   festivals / solar terms; lib/mood.js mood log
-lib/card.js        weather card SVG (720×980); lib/index.js dsh wiring
-lib/tools/*.js     one file per tool; scripts/ demo and asset rendering
-test/*.test.js     node --test suites (20 files)
+lib/
+  index.js              dsh bundle wiring (registers 9 tools)
+  tools/*.js            One module per DSH tool
+  weather.js            wttr parser, WWO Chinese mappings & detailed formatter
+  metno.js              MET Norway fallback: symbol mapping, 15-min cache, 7-day support
+  openmeteo.js          Open-Meteo geocoding, 7-day forecast & daily max AQI
+  providers.js          Provider chain, timeouts, probing & sandboxed custom modules
+  care.js               Care pipeline entry (sensors → judge → voice)
+  engine/               3-layer care engine (sensors/weather|care|calendar → judge → voice)
+  profile.js            User profile persistence, travel override & validation
+  user-context.js       Read-only external impression adapter (7-day TTL)
+  reminders.js          Unified reminder engine (schedules, dedupe, weather conditions)
+  alerts.js             Local severe-weather estimator (8 categories + daily dedupe)
+  festivals.js          Solar/lunar holidays & 2026–2027 24 solar terms
+  mood.js               Mood scoring & multi-day trend aggregator
+  card.js               Daily weather card SVG (720×980, matte-paper skin)
+  card-week.js          Weekly review card SVG (720×980, dual-direction ISO week)
+  weekly.js             Pure data aggregator for weekly reviews
+  usage.js              Weekly token usage reader (snapshot + local ledger fallback)
+  geo.js                Coordinate parsing & local geocoding cache
+  store.js              Atomic JSON writes, corrupt-file quarantine & file locks
+scripts/                demo.mjs and render-readme-assets.mjs
+test/*.test.js          Offline node --test suites (21 files, including golden snapshots)
 ```
 
 <details>
 <summary>Roadmap</summary>
 
-- [x] Current weather / 3-day forecast / air quality; umbrella, clothing, AQI advice
-- [x] Caring version + local preference profile, commute-neutral wording
-- [x] One reminder engine: timed + weather-conditioned + host wake-ups
-- [x] Time-of-day temperatures; extreme-weather alerts (eight types)
-- [x] Switchable sources; daily care (host-scheduled); optional host impressions
-- [x] Weather-source self-heal (probe / switch / web fallback)
-- [x] One-off / yearly reminders, hourly rain peak, travel city, weather card
-- [x] Mood log and trend; listed on awesome-dsh-plugin
-- [ ] Lunar birthdays / lunar festivals
-- [ ] English output (i18n)
+- [x] Current weather / forecast / AQI (`wttr → metno → openmeteo` keyless chain)
+- [x] Caring phrasing + local profile (nickname, cold/heat, commute, umbrella, notes, travel city, coordinates)
+- [x] Unified reminder engine (daily / weekday / one-off / yearly + 5 weather triggers + 2h catch-up)
+- [x] Local severe-weather alerts (8 types, yellow/orange/red, daily dedupe)
+- [x] Source self-heal (`weather_source` probe / switch / reset + sandboxed custom module)
+- [x] SVG daily weather card & weekly review card (day/night, dark/light, mood trend, token usage)
+- [x] Mood log & multi-day trend (`weather_mood`)
+- [x] Optional host impression snapshot & `qq-bridge` compatibility
+- [ ] Lunar birthdays / dynamic multi-year lunar holiday calculation
+- [ ] English user-facing output (i18n)
 
 </details>

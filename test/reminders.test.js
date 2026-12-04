@@ -54,6 +54,12 @@ assert(aqiEval.matched && aqiEval.line.includes('72'), `空气质量命中：${a
 const notMatch = evaluateWeatherReminder({ ...rain, weather: { type: 'rain', threshold: 90 } }, data);
 assert(!notMatch.matched, '阈值 90% 时不应命中');
 
+// 今明两日都超阈值时优先提示「今天」，只有明天超阈值才提示「明天」
+const bothRain = evaluateWeatherReminder(rain, { days: [{ rain: 96 }, { rain: 100 }] });
+assert(bothRain.matched && bothRain.line.startsWith('今天降雨概率 96%'), '今明都超阈值时优先报今天：' + bothRain.line);
+const tomorrowOnlyRain = evaluateWeatherReminder(rain, { days: [{ rain: 20 }, { rain: 80 }] });
+assert(tomorrowOnlyRain.matched && tomorrowOnlyRain.line.startsWith('明天降雨概率 80%'), '只有明天超阈值时才报明天：' + tomorrowOnlyRain.line);
+
 // 周几：非法值必须报错，不能静默存成「永不触发」
 let badDays = '';
 try { await addReminder({ label: 'x', time: '08:00', days: [0] }); } catch (e) { badDays = e.message; }
@@ -151,5 +157,5 @@ assert(both.length === 2 && both.some((it) => it.id === c1.id) && both.some((it)
 console.log('\n提醒列表：');
 for (const it of await loadReminders()) console.log(' -', describeReminder(it));
 
-  nodeAssert.equal(total(), 41, '断言总数 41')
+  nodeAssert.equal(total(), 43, '断言总数 43')
 })

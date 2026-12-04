@@ -35,9 +35,9 @@ const ASSETS = path.join(ROOT, 'assets');
 const W = CARD_SIZE.width;
 const H = CARD_SIZE.height;
 
-// 图 D 的画布（720×360，@2x 导出 1440×720）。
+// 图 D 的画布（720×392，@2x 导出 1440×784）。
 const D_W = 720;
-const D_H = 360;
+const D_H = 392;
 
 // 图 B 的原始画面（1280×720，1x 导出，README 里按 640 显示）。
 const B_W = 1280;
@@ -241,26 +241,30 @@ function reminderTimelineJob() {
   assert(hit.matched && hit.line, '天气类提醒没有命中，冻结快照变了');
 
   const rows = [
-    { time: umbrella.time, text: hit.line },      // 07:00
-    { time: medicine.time, text: medicine.label }, // 08:00
+    { time: umbrella.time, text: hit.line, tag: '天气触发', accent: D.cool, tagBg: '#163547' },
+    { time: medicine.time, text: medicine.label, tag: '每日定时', accent: '#FFB877', tagBg: '#2C2926' },
   ];
 
   const TIME_SIZE = 28;
-  const BODY_SIZE = 32;
-  const AXIS_X = 48;
-  const TEXT_X = 76;
-  const TIME_BASELINES = [104, 220];
-  const BODY_GAP = 48;
-  const NODE_R = 4;
-  const FOOTER_BASELINE = 340;
+  const BODY_SIZE = 30;
+  const AXIS_X = 54;
+  const TEXT_X = 86;
+  const TIME_BASELINES = [146, 256];
+  const BODY_GAP = 46;
+  const NODE_R = 5;
+  const FOOTER_BASELINE = 360;
 
   const nodes = [];
   rows.forEach((row, index) => {
     const timeY = TIME_BASELINES[index];
     const bodyY = timeY + BODY_GAP;
     const nodeY = timeY - 10;
-    nodes.push('<circle cx="' + AXIS_X + '" cy="' + nodeY + '" r="' + NODE_R + '" fill="' + D.cool + '"/>');
-    nodes.push(textNode(TEXT_X, timeY, row.time, 'font-size="' + TIME_SIZE + '" fill="' + D.ink2 + '" letter-spacing="1"'));
+    nodes.push('<circle cx="' + AXIS_X + '" cy="' + nodeY + '" r="' + NODE_R + '" fill="' + row.accent + '"/>');
+    nodes.push(textNode(TEXT_X, timeY, row.time, 'font-size="' + TIME_SIZE + '" font-weight="600" fill="' + D.ink2 + '" letter-spacing="1"'));
+    // 小型类型徽章：区分天气条件触发与每日固定提醒
+    const tagX = TEXT_X + 94;
+    nodes.push('<rect x="' + tagX + '" y="' + (timeY - 24) + '" width="88" height="28" rx="14" fill="' + row.tagBg + '"/>');
+    nodes.push(textNode(tagX + 44, timeY - 5, row.tag, 'font-size="15" font-weight="600" fill="' + row.accent + '" text-anchor="middle"'));
     nodes.push(textNode(TEXT_X, bodyY, row.text, 'font-size="' + BODY_SIZE + '" fill="' + D.ink + '"'));
   });
 
@@ -269,9 +273,14 @@ function reminderTimelineJob() {
 
   const body = [
     '    <rect width="' + D_W + '" height="' + D_H + '" fill="url(#dayBg)"/>',
-    '    <line x1="' + AXIS_X + '" y1="' + axisTop + '" x2="' + AXIS_X + '" y2="' + axisBottom + '" stroke="' + D.rule + '" stroke-width="1"/>',
+    '    ' + textNode(48, 62, '今日提醒', 'font-size="24" font-weight="600" fill="' + D.ink + '"'),
+    '    ' + textNode(D_W - 48, 62, '11 月 3 日 · 周二', 'font-size="20" fill="' + D.ink2 + '" text-anchor="end"'),
+    '    <line x1="48" y1="86" x2="' + (D_W - 48) + '" y2="86" stroke="' + D.rule + '" stroke-width="1"/>',
+    '    <line x1="' + AXIS_X + '" y1="' + axisTop + '" x2="' + AXIS_X + '" y2="' + axisBottom + '" stroke="' + D.rule + '" stroke-width="2"/>',
     ...nodes.map((node) => '    ' + node),
     '    ' + textNode(48, FOOTER_BASELINE, BRAND + ' · 示例数据 · ' + SAMPLE_DATA.place + ' · ' + SAMPLE_DAY, 'font-size="16" fill="' + D.ink2 + '"'),
+    '    <line x1="0" y1="0.5" x2="' + D_W + '" y2="0.5" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1"/>',
+    '    <line x1="0" y1="' + (D_H - 0.5) + '" x2="' + D_W + '" y2="' + (D_H - 0.5) + '" stroke="#04121C" stroke-width="1"/>',
   ].join('\n');
 
   const defs = [
@@ -307,7 +316,7 @@ const B = {
   paperInk: '#152230',
   paperInk2: '#6B5F4E',
 };
-const CARE_MAX_EM = 21;     // 右栏一行最多多少「全角当量」（26px × 21 = 546px，栏内宽 554px）
+const CARE_MAX_EM = 21.5;   // 右栏一行最多多少「全角当量」（26px × 21.5 = 559px）
 const CARE_SIZE = 26;
 const CARE_LEADING = 38;
 
@@ -328,11 +337,23 @@ function wrapCare(text, maxEm) {
   const chars = [...text];
   const weights = chars.map(careCharW);
 
+  // 预先标记全角括号内部位置，避免把「（体感 12.9°C）」「（96%）」劈成两半
+  const insideParens = new Array(chars.length).fill(false);
+  let parenDepth = 0;
+  for (let i = 0; i < chars.length; i += 1) {
+    if (chars[i] === '（') parenDepth += 1;
+    else if (chars[i] === '）') parenDepth = Math.max(0, parenDepth - 1);
+    else if (parenDepth > 0) insideParens[i] = true;
+  }
+
   // 能不能在第 i 个字之前断行
   const canBreak = (i) => {
     const prev = chars[i - 1];
     const next = chars[i];
     const isNum = (c) => (c >= '0' && c <= '9') || c === '.';
+    if (insideParens[i] && insideParens[i - 1]) return false;
+    if (prev === '（' || next === '）') return false;
+    if (prev === ' ' || next === ' ') return false;
     if (prev === '°' || next === '°' || next === '%') return false;
     if (isNum(prev) && isNum(next)) return false;
     if (prev === '~' || next === '~') return false;
@@ -340,8 +361,8 @@ function wrapCare(text, maxEm) {
     if ('）」’。，！？、；：'.includes(next)) return false;
     return true;
   };
-  // 「软断点」= 标点之后，或左括号之前（宁可让「（体感 12.9°C）」整段留在同一行）
-  const isSoft = (i) => (i > 0 && '。！？，、；：'.includes(chars[i - 1])) || chars[i] === '（';
+  // 「软断点」= 句末/分句标点之后
+  const isSoft = (i) => i > 0 && '。！？，、；：'.includes(chars[i - 1]);
 
   const lines = [];
   let start = 0;
@@ -349,17 +370,22 @@ function wrapCare(text, maxEm) {
     let end = start;
     let width = 0;
     let soft = -1;
+    let sentenceEnd = -1;
     while (end < chars.length && width + weights[end] <= maxEm) {
       width += weights[end];
       end += 1;
-      if (end < chars.length && isSoft(end)) soft = end;
+      if (end < chars.length && isSoft(end)) {
+        soft = end;
+        if ('。！？'.includes(chars[end - 1])) sentenceEnd = end;
+      }
     }
     if (end >= chars.length) {
       lines.push(chars.slice(start).join(''));
       break;
     }
     let cut = -1;
-    if (soft > start && soft - start >= (end - start) * 0.6) cut = soft;
+    if (soft > start && soft - start >= (end - start) * 0.55) cut = soft;
+    else if (sentenceEnd > start && sentenceEnd - start >= (end - start) * 0.3) cut = sentenceEnd;
     if (cut === -1) {
       for (let k = end; k > start; k -= 1) {
         if (canBreak(k) && k - start >= (end - start) * 0.5) {
@@ -411,41 +437,59 @@ function profileTags(profile) {
 
 function compareBoardSvg(lines) {
   const panelX = 64;
-  const panelY = 190;
-  const panelW = 470;
-  const panelH = 420;
-  const bubbleX = 590;
-  const bubbleY = 150;
-  const bubbleW = 626;
-  const bubbleH = 460;
+  const panelY = 186;
+  const panelW = 460;
+  const panelH = 434;
+  const bubbleX = 576;
+  const bubbleY = 148;
+  const bubbleW = 640;
+  const bubbleH = 472;
   const body = [];
 
   body.push('    <rect width="' + B_W + '" height="' + B_H + '" fill="url(#compareBg)"/>');
-  body.push('    ' + textNode(64, 96, '同一天气，两种说法', 'font-size="44" font-weight="600" fill="' + B.ink + '"'));
-  body.push('    ' + textNode(64, 138, BRAND_ASCII + ' · ' + BRAND, 'font-size="24" fill="' + B.ink2 + '"'));
+  body.push('    ' + textNode(64, 92, '同一天气，两种说法', 'font-size="44" font-weight="600" fill="' + B.ink + '"'));
+  body.push('    ' + textNode(64, 134, BRAND_ASCII + ' · ' + BRAND, 'font-size="22" fill="' + B.ink2 + '"'));
 
   // 左：接口原始数据
   body.push('    <rect x="' + panelX + '" y="' + panelY + '" width="' + panelW + '" height="' + panelH
     + '" rx="24" fill="' + B.surface + '" stroke="' + B.rule + '" stroke-width="1"/>');
-  body.push('    ' + textNode(panelX + 32, panelY + 42, '接口原始数据', 'font-size="22" fill="' + B.ink2 + '"'));
+  body.push('    ' + textNode(panelX + 32, panelY + 42, '接口原始数据', 'font-size="20" font-weight="600" fill="' + B.ink2 + '"'));
+  body.push('    <line x1="' + (panelX + 32) + '" y1="' + (panelY + 60) + '" x2="' + (panelX + panelW - 32) + '" y2="' + (panelY + 60) + '" stroke="' + B.rule + '" stroke-width="1"/>');
   rawFieldRows().forEach(([label, value], index) => {
-    const y = panelY + 94 + index * 40;
-    body.push('    ' + textNode(panelX + 32, y, label, 'font-size="22" fill="' + B.ink2 + '"'));
-    body.push('    ' + textNode(panelX + panelW - 32, y, value, 'font-size="26" font-weight="600" fill="' + B.ink + '" text-anchor="end"'));
+    const y = panelY + 102 + index * 40;
+    body.push('    ' + textNode(panelX + 32, y, label, 'font-size="21" fill="' + B.ink2 + '"'));
+    body.push('    ' + textNode(panelX + panelW - 32, y, value, 'font-size="25" font-weight="600" fill="' + B.ink + '" text-anchor="end"'));
   });
 
-  // 右：它说的话（白卡 = 浅色主题的暖纸）
+  // 转换引导箭头
+  body.push('    <path d="M542 390 L558 402 L542 414" fill="none" stroke="' + D.cool + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>');
+
+  // 右：它说的话（暖纸卡 + 偏好胶囊）
   body.push('    <rect x="' + bubbleX + '" y="' + bubbleY + '" width="' + bubbleW + '" height="' + bubbleH
-    + '" rx="28" fill="' + B.paper + '"/>');
-  body.push('    ' + textNode(bubbleX + 36, bubbleY + 50, '它说的话', 'font-size="20" fill="' + B.paperInk2 + '"'));
+    + '" rx="28" fill="' + B.paper + '" stroke="#E4DDD0" stroke-width="1"/>');
+  body.push('    ' + textNode(bubbleX + 36, bubbleY + 46, '它说的话', 'font-size="20" font-weight="600" fill="' + B.paperInk2 + '"'));
+
+  const tags = profileTags(SAMPLE_PROFILE);
+  let tagCursor = bubbleX + bubbleW - 36;
+  for (let i = tags.length - 1; i >= 0; i -= 1) {
+    const tag = tags[i];
+    const w = Math.max(54, tag.length * 16 + 24);
+    const x = tagCursor - w;
+    body.push('    <rect x="' + x + '" y="' + (bubbleY + 24) + '" width="' + w + '" height="28" rx="14" fill="#EAE2D4"/>');
+    body.push('    ' + textNode(x + w / 2, bubbleY + 43, tag, 'font-size="14" font-weight="600" fill="#5D5140" text-anchor="middle"'));
+    tagCursor = x - 8;
+  }
+
   lines.forEach((line, index) => {
-    body.push('    ' + textNode(bubbleX + 36, bubbleY + 96 + index * CARE_LEADING, line,
+    body.push('    ' + textNode(bubbleX + 36, bubbleY + 100 + index * CARE_LEADING, line,
       'font-size="' + CARE_SIZE + '" fill="' + B.paperInk + '" class="care-line"'));
   });
 
   // 出处：这是图的内容，不是图注
-  body.push('    ' + textNode(64, 688, '真实数据与真实输出：Open-Meteo · ' + SAMPLE_DATA.place + ' · ' + SAMPLE_DAY
-    + ' · 偏好档「' + profileTags(SAMPLE_PROFILE).join('、') + '」', 'font-size="20" fill="' + B.ink2 + '"'));
+  body.push('    ' + textNode(64, 682, '真实数据与真实输出：Open-Meteo · ' + SAMPLE_DATA.place + ' · ' + SAMPLE_DAY
+    + ' · 偏好档「' + tags.join('、') + '」', 'font-size="19" fill="' + B.ink2 + '"'));
+  body.push('    <line x1="0" y1="0.5" x2="' + B_W + '" y2="0.5" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1"/>');
+  body.push('    <line x1="0" y1="' + (B_H - 0.5) + '" x2="' + B_W + '" y2="' + (B_H - 0.5) + '" stroke="#04121C" stroke-width="1"/>');
 
   const defs = '<linearGradient id="compareBg" x1="0" y1="0" x2="0" y2="1">'
     + '<stop offset="0" stop-color="' + B.bgTop + '"/><stop offset="1" stop-color="' + B.bgBottom + '"/></linearGradient>';
@@ -532,7 +576,7 @@ function findChrome() {
   return candidates.find((candidate) => existsSync(candidate)) || null;
 }
 
-function renderPng(chrome, sourceFile, pngFile, width, height, scale) {
+function renderPng(chrome, sourceFile, pngFile, width, height, scale, { transparent = false } = {}) {
   const args = [
     '--headless=new',
     '--disable-gpu',
@@ -545,8 +589,24 @@ function renderPng(chrome, sourceFile, pngFile, width, height, scale) {
     '--screenshot=' + pngFile,
     pathToFileURL(sourceFile).href,
   ];
+  if (transparent) args.splice(5, 0, '--default-background-color=00000000');
   if (process.platform === 'linux') args.unshift('--no-sandbox');
   execFileSync(chrome, args, { stdio: 'ignore', timeout: 90000 });
+}
+
+async function renderIconPng(chrome, tmpDir) {
+  const svg = await readFile(path.join(ASSETS, 'icon.svg'), 'utf8');
+  const htmlFile = path.join(tmpDir, 'icon.html');
+  const pngFile = path.join(ASSETS, 'icon-180.png');
+  const html = '<!doctype html><html><body style="margin:0;padding:0;background:transparent;overflow:hidden;">'
+    + svg.replace('width="256" height="256"', 'width="180" height="180"')
+    + '</body></html>';
+  await writeFile(htmlFile, html, 'utf8');
+  renderPng(chrome, htmlFile, pngFile, 180, 180, 1, { transparent: true });
+  const bytes = (await readFile(pngFile)).length;
+  const info = pngInfo(await readFile(pngFile));
+  assert(info.width === 180 && info.height === 180, 'icon-180.png 尺寸不对：' + info.width + '×' + info.height);
+  return { png: 'icon-180.png', size: info.width + '×' + info.height, bytes, note: 'assets/icon.svg 渲染' };
 }
 
 async function verifyPng(file, job) {
@@ -584,6 +644,10 @@ async function main() {
     const info = await verifyPng(pngFile, job);
     rows.push({ png: job.png, size: info.width + '×' + info.height, bytes: info.bytes, note: job.note });
     hashes.push(job.png + '  ' + (await import('node:crypto')).createHash('sha256').update(await readFile(pngFile)).digest('hex'));
+  }
+  if (!only || only === 'icon') {
+    const iconRow = await renderIconPng(chrome, tmpDir);
+    rows.push(iconRow);
   }
 
   // D2：关心版不入 README；天气卡统一叫 screenshot-card.png —— 清掉阶段一留下的旧文件名。
