@@ -8,7 +8,7 @@
 <p align="center"><sub>dsh-whale-care · DeepSeek Harness 个人天气关心插件</sub></p>
 
 <p align="center">
-  <img alt="版本 0.9.2" src="https://img.shields.io/badge/version-0.9.2-2E5FD0?style=flat-square">
+  <img alt="版本 0.9.3" src="https://img.shields.io/badge/version-0.9.3-2E5FD0?style=flat-square">
   <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
   <img alt="支持 dsh 0.1.2 至 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square">
   <img alt="免费，无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">

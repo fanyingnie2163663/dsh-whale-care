@@ -8,7 +8,7 @@
 <p align="center"><sub>dsh-whale-care · A personal weather-care plugin for DeepSeek Harness</sub></p>
 
 <p align="center">
-  <img alt="Version 0.9.2" src="https://img.shields.io/badge/version-0.9.2-2E5FD0?style=flat-square">
+  <img alt="Version 0.9.3" src="https://img.shields.io/badge/version-0.9.3-2E5FD0?style=flat-square">
   <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
   <img alt="Supports dsh 0.1.2 through 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square">
   <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">
