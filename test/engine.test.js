@@ -89,4 +89,12 @@ test('sensor: care_brief 结合偏好、风级、雪雾与节气贴士', () => {
   const tfMap = new Map(thinFogRoundWind.map((s) => [s.topic, s]))
   assert.equal(tfMap.get('fog')?.text, '今天有雾')
   assert.ok(tfMap.get('wind')?.text.includes('6 级风（39km/h）'))
+  assert.equal(tfMap.get('wind')?.hint, '风大，围巾戴上')
+
+  const warmWind = collectWeatherSignals({
+    place: '合肥',
+    now: { temp: 22, desc: '晴' },
+    days: [{ label: '今天', min: 18, max: 26, desc: '晴', rain: 0, wind: 32 }],
+  })
+  assert.equal(warmWind.find((s) => s.topic === 'wind')?.hint, '风大，出门注意防风')
 })

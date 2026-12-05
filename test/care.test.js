@@ -39,13 +39,13 @@ assert(!/\d+到\d+/.test(brief), '没有「19到24」这种没有单位、看不
 assert(brief.includes('白天穿短袖或薄长袖'), '白天按最高温 24°C 给穿衣建议');
 assert(brief.includes('早晚加件夹克或毛衣'), '早晚按最低温 14°C 给穿衣建议');
 
-// 收尾不能替人安排行程：只有知道要出门（profile.commute）才说「路上小心」
-assert(!brief.includes('路上小心'), '没设置出行方式 → 不说「路上小心」');
-assert(brief.includes('早饭记得吃'), '没设置出行方式 → 用中性收尾');
-const walker = buildCareBrief(data, { nickname: '老爹', commute: 'walk' }, { now: new Date(2026, 9, 31, 7, 30) });
-assert(walker.includes('路上小心'), '设置了出行方式（步行）才说「路上小心」');
+// 收尾不能替人安排行程：只有工作日确定出门（profile.commute）才提路上/出门
+const closingOfText = (text) => text.split('\n\n').pop() ?? '';
+assert(!/路上|出门/.test(closingOfText(brief)), '没设置出行方式 → 收尾不替人安排出门');
+const walker = buildCareBrief(data, { nickname: '老爹', commute: 'walk' }, { now: new Date(2026, 10, 3, 7, 30) });
+assert(/路上|出门|一路/.test(closingOfText(walker)), '工作日设置了出行方式（步行）→ 早上收尾带出出门/路况关怀');
 const homebody = buildCareBrief(data, { nickname: '老爹', commute: 'none' }, { now: new Date(2026, 9, 31, 7, 30) });
-assert(!homebody.includes('路上小心'), 'commute=none（基本不出门）不说「路上小心」');
+assert(!/路上|出门/.test(closingOfText(homebody)), 'commute=none（基本不出门）收尾不说路上/出门');
 
 // 穿衣温度带：越冷越厚，怕冷的人整体下调一档
 assert(outfitFor(30).day.includes('短袖'), '30°C → 短袖');
@@ -236,5 +236,99 @@ const manyReminders = buildCareBrief(hourlyData, { nickname: '老爹' }, {
 });
 assert(manyReminders.includes('等 4 条'), '超过 3 条提醒时用「等 N 条」收口');
 
-  nodeAssert.equal(total(), 52, '断言总数 52')
+// ── 文本结构、时间顺序与语境一致性 ──────────────────────────────────────
+const screenshotCase = buildCareBrief(
+  {
+    place: '合肥',
+    now: { temp: 20, feels: 16, desc: '晴', humidity: 80 },
+    air: { aqi: 45 },
+    days: [
+      { label: '今天', min: 16, max: 25, desc: '晴', rain: 47, wind: 30 },
+      { label: '明天', min: 10, max: 16, desc: '多云', rain: 10, wind: 12 },
+    ],
+  },
+  { nickname: '老爹' },
+  { now: new Date(2026, 10, 3, 8, 30), reminders: [{ time: '09:00', label: '吃药' }], festival: false },
+);
+const blocks = screenshotCase.split('\n\n');
+assert(blocks.length === 5 && blocks[1].includes('· 今天') && blocks[3].includes('今天要记得'), '结构按 开场 / 今天 / 明天 / 提醒 / 收尾 五段分开');
+assert(screenshotCase.indexOf('今天可能下雨（47%）') < screenshotCase.indexOf('明天会降温'), '白天按时间先后：先说今天雨风，再说明天降温');
+assert(screenshotCase.includes('今天可能下雨（47%）') && !screenshotCase.includes('今天有雨（47%）'), '实况晴且概率 <60% 时用「可能下雨」，不与「晴」冲突');
+assert(screenshotCase.includes('出门注意防风') && !screenshotCase.includes('围巾'), '16~25°C 暖天大风不说「围巾戴上」');
+
+const coldWind = buildCareBrief(
+  {
+    place: '合肥',
+    now: { temp: 11, desc: '阴', humidity: 60 },
+    days: [{ label: '今天', min: 9, max: 15, desc: '阴', rain: 10, wind: 32 }],
+  },
+  { nickname: '阿宁' },
+  { now: new Date(2026, 10, 3, 8, 30), festival: false },
+);
+assert(coldWind.includes('围巾戴上'), '低温（9°C）大风正常提醒围巾');
+
+const freezingWind = buildCareBrief(
+  {
+    place: '合肥',
+    now: { temp: 2, desc: '晴', humidity: 50 },
+    days: [{ label: '今天', min: 0, max: 6, desc: '晴', rain: 0, wind: 30 }],
+  },
+  { nickname: '阿宁' },
+  { now: new Date(2026, 10, 3, 8, 30), festival: false },
+);
+assert((freezingWind.match(/围巾/g) ?? []).length === 1 && freezingWind.includes('出门注意防风'), '极寒穿衣已提围巾时，大风不重复说围巾');
+
+const tomorrowWindOnly = buildCareBrief(
+  {
+    place: '合肥',
+    now: { temp: 16, desc: '晴', humidity: 50 },
+    days: [
+      { label: '今天', min: 12, max: 20, desc: '晴', rain: 0, wind: 10 },
+      { label: '明天', min: 10, max: 18, desc: '多云', rain: 0, wind: 35 },
+    ],
+  },
+  { nickname: '阿宁' },
+  { now: new Date(2026, 10, 3, 9, 0), festival: false },
+);
+assert(tomorrowWindOnly.includes('明天风有 5 级') && tomorrowWindOnly.indexOf('白天穿') < tomorrowWindOnly.indexOf('明天风有 5 级'), '白天今天无风而明天大风时，归属到明天段落');
+
+const eveningFusedDrop = buildCareBrief(
+  {
+    place: '合肥',
+    now: { temp: 9, desc: '多云', humidity: 55 },
+    days: [
+      { label: '今天', min: 6, max: 12, desc: '多云', rain: 5, wind: 14 },
+      { label: '明天', min: 0, max: 6, desc: '晴', rain: 0, wind: 10 },
+    ],
+  },
+  { nickname: '阿宁' },
+  { now: new Date(2026, 10, 3, 21, 0), festival: false },
+);
+assert(eveningFusedDrop.includes('明天 0~6°C，比今天低 6°C') && !eveningFusedDrop.includes('明天最高只有') && !eveningFusedDrop.includes('别只穿一件'), '晚上明日降温并入明日区间行，不重复说最高温和别只穿一件');
+
+// ── 口语化动态收尾（结合天气、星期、日期轮换）────────────────────────────
+const niceWeather = {
+  place: '合肥',
+  now: { temp: 20, desc: '晴', humidity: 50 },
+  air: { aqi: 30 },
+  days: [{ label: '今天', min: 15, max: 23, desc: '晴', rain: 0, wind: 10 }],
+};
+const tueNice = buildCareBrief(niceWeather, { nickname: '老爹' }, { now: new Date(2026, 10, 3, 9, 0), festival: false });
+const wedNice = buildCareBrief(niceWeather, { nickname: '老爹' }, { now: new Date(2026, 10, 4, 9, 0), festival: false });
+const tueNiceRepeat = buildCareBrief(niceWeather, { nickname: '老爹' }, { now: new Date(2026, 10, 3, 9, 0), festival: false });
+assert(tueNice === tueNiceRepeat && closingOfText(tueNice) !== closingOfText(wedNice), '收尾按日期确定性轮换：同天一致，相邻两天不同');
+assert(/天挺好|天气难得舒服|阳光挺好/.test(closingOfText(tueNice)), '晴好天气收尾自然呼应好天气');
+
+const satNice = buildCareBrief(niceWeather, { nickname: '老爹' }, { now: new Date(2026, 10, 7, 9, 0), festival: false });
+assert(closingOfText(satNice).includes('周末'), '周末收尾带出周末语气');
+
+const lateNight = buildCareBrief(niceWeather, { nickname: '老爹' }, { now: new Date(2026, 10, 3, 23, 30), festival: false });
+assert(/睡|歇/.test(closingOfText(lateNight)), '深夜收尾自然劝睡');
+
+const noRoboticTail = [brief, walker, tueNice, wedNice, satNice, lateNight, eveningFusedDrop].every(
+  (t) => !/早饭记得吃，今天也别太赶|到了跟我说一声|早点休息，别熬太晚/.test(t),
+);
+assert(noRoboticTail, '不再使用旧版机械模板收尾');
+
+  nodeAssert.equal(total(), 64, '断言总数 64')
 })

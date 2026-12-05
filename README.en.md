@@ -49,12 +49,17 @@ Forecasts, air quality, reminders, and mood logs, turned into advice shaped by t
 
 For the same day and profile (Hefei · 2026-11-03 20:00 · feels the cold, bikes, sensitive nose), `weather_care` produces:
 
-> 阿宁，晚上好。合肥现在 13.8°C（体感 12.9°C），多云，湿度 78%。
-> 明天 9~15°C。白天穿夹克或风衣，早晚棉服，围巾戴上。
-> 明天最高只有 15°C，比今天低 4°C，你怕冷，外套和长裤都别省。
+> 阿宁，晚上好。
+> 合肥现在 13.8°C（体感 12.9°C），多云，湿度 78%。
+>
 > 今晚有雨（96%），出门带把伞。骑车路滑，慢一点。
-> 空气很差（AQI 83），你鼻子敏感，明天口罩戴好。
-> 明天阴，降雨概率 100%，伞先放门口。早点休息，别熬太晚。
+>
+> 明天 9~15°C，比今天低 4°C（你怕冷，外套和长裤都别省）。
+> 白天穿夹克或风衣，早晚棉服，围巾戴上。
+> · 明天阴，降雨概率 100%，伞先放门口。
+> · 空气很差（AQI 83），你鼻子敏感，明天口罩戴好。
+>
+> 天冷下来了，今晚泡个热水脚再睡。
 
 - **Personal thresholds & wording**: nickname, cold/heat sensitivity, commute mode, umbrella habit, and health notes shape both trigger thresholds and phrasing.
 - **Time-aware tone**: commute care in the morning, tomorrow’s forecast and rest reminders after dusk — never sunscreen advice at night.

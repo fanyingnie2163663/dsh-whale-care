@@ -316,9 +316,9 @@ const B = {
   paperInk: '#152230',
   paperInk2: '#6B5F4E',
 };
-const CARE_MAX_EM = 21.5;   // 右栏一行最多多少「全角当量」（26px × 21.5 = 559px）
-const CARE_SIZE = 26;
-const CARE_LEADING = 38;
+const CARE_MAX_EM = 26;     // 右栏一行最多多少「全角当量」（21px × 26 = 546px）
+const CARE_SIZE = 21;
+const CARE_LEADING = 29;
 
 // 与 lib/card.js 同一套字宽估计（CJK/全角 1em、数字 0.56、拉丁 0.55）——折行和图里的一行一一对应。
 const careCharW = (ch) => {
@@ -332,13 +332,13 @@ const careCharW = (ch) => {
   return 0.6;
 };
 
-/** 把 care 的逐字输出折成行：优先断在标点后，绝不把「12.9°C」「78%」这类数字+单位劈开。 */
-function wrapCare(text, maxEm) {
+/** 把单行文本折成行：优先断在标点后，绝不把「12.9°C」「78%」这类数字+单位劈开。 */
+function wrapCareParagraph(text, maxEm) {
   const chars = [...text];
   const weights = chars.map(careCharW);
 
   // 预先标记全角括号内部位置，避免把「（体感 12.9°C）」「（96%）」劈成两半
-  const insideParens = new Array(chars.length).fill(false);
+  const insideParens = Array.from({ length: chars.length }, () => false);
   let parenDepth = 0;
   for (let i = 0; i < chars.length; i += 1) {
     if (chars[i] === '（') parenDepth += 1;
@@ -406,6 +406,16 @@ function wrapCare(text, maxEm) {
   return lines;
 }
 
+/** 按原文换行分段，逐段折行并保留空行作段落间距。 */
+function wrapCare(text, maxEm) {
+  const lines = [];
+  for (const rawLine of String(text ?? '').split('\n')) {
+    if (rawLine === '') lines.push('');
+    else lines.push(...wrapCareParagraph(rawLine, maxEm));
+  }
+  return lines;
+}
+
 const num = (value) => (Number.isInteger(Number(value)) ? String(Number(value)) : Number(value).toFixed(1));
 
 /** 左栏的 8 行原始字段，全部从 SAMPLE_DATA 取，不写死字符串。 */
@@ -441,9 +451,9 @@ function compareBoardSvg(lines) {
   const panelW = 460;
   const panelH = 434;
   const bubbleX = 576;
-  const bubbleY = 148;
+  const bubbleY = 140;
   const bubbleW = 640;
-  const bubbleH = 472;
+  const bubbleH = 480;
   const body = [];
 
   body.push('    <rect width="' + B_W + '" height="' + B_H + '" fill="url(#compareBg)"/>');
@@ -480,10 +490,17 @@ function compareBoardSvg(lines) {
     tagCursor = x - 8;
   }
 
-  lines.forEach((line, index) => {
-    body.push('    ' + textNode(bubbleX + 36, bubbleY + 100 + index * CARE_LEADING, line,
+  let y = bubbleY + 94;
+  const blankGap = Math.round(CARE_LEADING * 0.45);
+  for (const line of lines) {
+    if (line === '') {
+      y += blankGap;
+      continue;
+    }
+    body.push('    ' + textNode(bubbleX + 36, y, line,
       'font-size="' + CARE_SIZE + '" fill="' + B.paperInk + '" class="care-line"'));
-  });
+    y += CARE_LEADING;
+  }
 
   // 出处：这是图的内容，不是图注
   body.push('    ' + textNode(64, 682, '真实数据与真实输出：Open-Meteo · ' + SAMPLE_DATA.place + ' · ' + SAMPLE_DAY
@@ -505,13 +522,14 @@ function compareJob() {
   assert(brief && typeof brief === 'string' && brief.length > 40, 'care.js 没给出可用的一段话');
   assert(!/undefined|NaN/.test(brief), '关心版输出里出现 undefined / NaN');
   const lines = wrapCare(brief, CARE_MAX_EM);
-  assert(lines.length > 0 && lines.every((line) => line.trim() === line && line.length > 0), '折行结果有空行/首尾空格');
-  assert(lines.join('') === brief, '折行把字弄丢了：拼回来必须与 care.js 的逐字输出相等');
+  const nonEmptyLines = lines.filter((line) => line !== '');
+  assert(nonEmptyLines.length > 0 && nonEmptyLines.every((line) => line.trim() === line && line.length > 0), '折行结果有首尾空格');
+  assert(nonEmptyLines.join('') === brief.replace(/\n/g, ''), '折行把字弄丢了：拼回来必须与 care.js 的逐字输出相等');
 
   const board = compareBoardSvg(lines);
-  // 回读：把 SVG 里右栏的 text 节点解析出来，必须与 lines 一条不差（这条就是「图 B 右栏 = 生成器文字」的证据）
+  // 回读：把 SVG 里右栏的 text 节点解析出来，必须与非空折行一条不差（这条就是「图 B 右栏 = 生成器文字」的证据）
   const parsed = [...board.body.matchAll(/<text [^>]*class="care-line"[^>]*>([^<]*)<\/text>/g)].map((m) => unescapeXml(m[1]));
-  assert(parsed.length === lines.length && parsed.every((line, i) => line === lines[i]), '对比图右栏文字与生成器文字不一致');
+  assert(parsed.length === nonEmptyLines.length && parsed.every((line, i) => line === nonEmptyLines[i]), '对比图右栏文字与生成器文字不一致');
 
   const framed = frameSvg({ width: B_W, height: B_H, defs: board.defs, body: board.body });
   return {
