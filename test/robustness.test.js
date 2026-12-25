@@ -319,12 +319,6 @@ const day = (md, max, min, extra = {}) => ({ label: md, date: md, min, max, desc
   if (prevHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = prevHome
 
-  console.log('\n周卡：第 ' + r.week.number + ' 周 ' + r.week.label
-    + ' · 7 天 · 最高 ' + r.weather.extremes.hottest.value + '°（' + r.weather.extremes.hottest.weekday + '）'
-    + ' · 最低 ' + r.weather.extremes.coldest.value + '°（' + r.weather.extremes.coldest.weekday + '）'
-    + ' · 温差最大 ' + r.weather.extremes.biggestSwing.value + '°（' + r.weather.extremes.biggestSwing.weekday + '）'
-    + ' · 空气最差 AQI ' + r.weather.extremes.worstAir.value + '（' + r.weather.extremes.worstAir.weekday + '）')
-
   nodeAssert.equal(week.total(), 68, '周卡断言总数 68')
 })
 

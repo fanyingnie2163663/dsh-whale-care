@@ -8,9 +8,9 @@
 <p align="center"><sub>dsh-whale-care · DeepSeek Harness 个人天气关心插件</sub></p>
 
 <p align="center">
-  <img alt="版本 0.9.3" src="https://img.shields.io/badge/version-0.9.3-2E5FD0?style=flat-square">
+  <img alt="版本 1.0.0" src="https://img.shields.io/badge/version-1.0.0-2E5FD0?style=flat-square">
   <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
-  <img alt="支持 dsh 0.1.2 至 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square">
+  <img alt="支持 dsh 0.1.2 至 0.3.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.3.x-42618F?style=flat-square">
   <img alt="免费，无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">
   <img alt="MIT 许可" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
@@ -32,6 +32,17 @@
 ---
 
 把天气预报、空气质量、日程提醒和情绪记录，说成符合对方习惯的话。**免费、无需 API Key、不绑账号**；个人偏好、提醒与情绪数据全部留在本地。
+
+## 轻量化设计
+
+给常驻的 bot / 服务器用，所以刻意保持小：
+
+- **零额外第三方运行时依赖**：`package.json` 没有 `dependencies`，仅依赖 Node.js 内置模块与宿主提供的 `@deepseek-ai/dsh-tools`，装完即用，不带传递依赖树。
+- **零 Web UI、零后台进程**：不监听端口、不起服务、无常驻后台定时器（仅请求期使用有界超时）；全部能力收敛在 9 个工具里，由宿主按需调用。
+- **重模块按需懒加载**：天气卡 / 周报 / 用量聚合与备用天气源只在真正用到时才动态 `import()`，日常文字关怀不加载渲染链路。
+- **并发请求去重**：同一时刻相同的天气请求在进程内合并为一次上游调用，请求结束立即清理，不留常驻缓存。
+- **单次查询精简磁盘 IO**：一次工具调用内档案与上下文只读一次，不重复读盘。
+- **数据全留本机**：偏好、提醒、情绪与卡片都写在 `$DSH_HOME/whale-weather/`，不上传、不做遥测。
 
 ## 效果预览
 
@@ -74,7 +85,7 @@
 | `heatSensitive` | 最高 ≥28°C 提醒避暑补水，穿衣温度带上调 2°C |
 | `commute` = `bike` | 下雨提醒路滑慢行，大风提醒逆风别硬撑 |
 | `commute` = `walk` | 下雨提醒留意积水 |
-| `hasUmbrella` = `false` | 下雨改成「你平时老忘带伞，今天记得塞包里」 |
+| `hasUmbrella` = `false` | 下雨改成「你平时老忘带伞，记得塞包里」 |
 | `notes` 含「鼻 / 咽 / 哮喘 / 过敏」 | 欧洲 AQI ≥41 即提醒「鼻子敏感，口罩戴好」（普通人群为 ≥61） |
 
 </details>
@@ -83,7 +94,7 @@
 
 ### 安装
 
-要求：Node.js `^22.19.0` 或 `>=24.0.0`；DeepSeek Harness（`dsh`）`0.1.2-rc.1` ～ `0.2.x`（`0.3` 尚未验证，peer 依赖门禁会拦截不兼容版本）。
+要求：Node.js `^22.19.0` 或 `>=24.0.0`；DeepSeek Harness（`dsh`）`0.1.2-rc.1` ～ `0.3.x`（已在 `0.3.0-rc.4` 实测验证；版本门禁为 `<0.4.0`，超出该范围的宿主会被 `engines` 与 peer 依赖拦下）。
 
 ```bash
 dsh plugin --profile web add dsh-whale-care
@@ -265,11 +276,11 @@ dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
 {
   "provider": "wttr",
   "fallback": ["metno", "openmeteo"],
-  "customModule": "$DSH_HOME/whale-weather/providers/my-provider.mjs"
+  "customModule": "/absolute/path/to/dsh-home/whale-weather/providers/my-provider.mjs"
 }
 ```
 
-- **自定义模块安全边界**：`customModule` 必须通过 `realpath` 校验位于 `$DSH_HOME/whale-weather/providers/` 目录内，防止配置目录可写被放大为任意路径代码执行。
+- **自定义模块目录边界校验**：`customModule` 需填写实际绝对路径（不自动展开 `$DSH_HOME`），并经 `realpath` 校验必须位于 `$DSH_HOME/whale-weather/providers/` 目录内，防止配置目录可写被放大为任意路径加载。注意：该模块直接以宿主进程权限作为 Node.js 模块运行，目录校验**不构成权限沙箱**，只应放置管理员信任的代码。
 - **自救流程（`weather_source`）**：
   1. 天气工具报「所有天气源都失败了」时，调用 `weather_source(action="probe")` 并发探活内置源（单源 8s 超时，不访问新第三方域名）；
   2. 按可用源顺序调用 `weather_source(action="set", order=["metno", "wttr", "openmeteo"])` 并重试；
@@ -335,6 +346,7 @@ QQ_WEATHER_ALERT_ENABLED=false
 | --- | --- | --- |
 | 天气（主源） | [wttr.in](https://wttr.in) | 城市名或经纬度（设了 `lat`/`lon` 时发坐标） |
 | 天气（兜底） | [MET Norway](https://www.met.no/) | 经纬度 |
+| 天气（第三兜底 / 周卡 7 天补齐） | [api.open-meteo.com](https://open-meteo.com) | 经纬度（仅前两源失败或周卡补齐 7 天时） |
 | 城市地理编码 | [geocoding-api.open-meteo.com](https://open-meteo.com) | 城市名（设了坐标时不发） |
 | 空气质量 | [air-quality-api.open-meteo.com](https://open-meteo.com) | 经纬度 |
 
@@ -347,6 +359,7 @@ npm run check                               # 类型检查 + oxlint + 全部离�
 node scripts/demo.mjs                       # 详细播报（城市取 profile.json）
 node scripts/demo.mjs 合肥 care             # 关心版演示
 node scripts/render-readme-assets.mjs       # 重新渲染 README 展示图与图标 PNG
+node scripts/smoke-dsh.mjs --require-dsh    # 隔离 $DSH_HOME 的真实 dsh 冒烟（安装 / 工具注册 / 离线调用）
 ```
 
 ```text
@@ -356,7 +369,7 @@ lib/
   weather.js            wttr 解析、WWO 中文映射与详细播报格式化
   metno.js              MET Norway 兜底源：符号映射、15 分钟缓存、7 天支持
   openmeteo.js          Open-Meteo 地理编码、7 天预报与逐日最大 AQI
-  providers.js          天气源抽象、主备链超时控制、探活与安全自定义模块加载
+  providers.js          天气源抽象、主备链超时控制、并发请求去重、按需加载与目录受限的自定义模块加载
   care.js               关心层总入口（串联 sensors → judge → voice）
   engine/               三层关心引擎（sensors/weather|care|calendar → judge → voice）
   profile.js            用户档案读写、出差城市切换与坐标校验
@@ -371,8 +384,8 @@ lib/
   usage.js              本周 Token 用量聚合（契约快照 + 本地账本只读兼容）
   geo.js                坐标解析与城市地理编码本地缓存
   store.js              原子写 JSON、坏文件隔离与进程内文件锁
-scripts/                demo.mjs 演示脚本；render-readme-assets.mjs 素材渲染
-test/*.test.js          node --test 离线单测（21 个测试文件，含 golden 行为锁）
+scripts/                demo.mjs 演示脚本；render-readme-assets.mjs 素材渲染；smoke-dsh.mjs 真实 dsh 冒烟
+test/*.test.js          node --test 离线单测（含 golden 行为锁）
 ```
 
 <details>
@@ -382,7 +395,7 @@ test/*.test.js          node --test 离线单测（21 个测试文件，含 gold
 - [x] 关心版话术 + 本地偏好档案（称呼、冷暖敏感度、出行、伞、健康备注、出差城市、坐标定位）
 - [x] 统一提醒引擎（每天 / 每周几 / 一次性 / 每年 + 5 类天气条件触发 + 2 小时补发）
 - [x] 本地极端天气预警（8 类黄/橙/红分级与当天去重）
-- [x] 天气源自救（`weather_source` 探活 / 切换 / 重置 + 自定义模块安全沙箱）
+- [x] 天气源自救（`weather_source` 探活 / 切换 / 重置 + 目录受限的自定义模块加载）
 - [x] SVG 单日天气卡 & 每周回顾卡（昼夜/深浅主题、情绪趋势、Token 用量聚合）
 - [x] 情绪记录与趋势分析（`weather_mood`）
 - [x] 可选外部用户印象接入与 `qq-bridge` 宿主兼容

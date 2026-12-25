@@ -79,12 +79,21 @@ assert(dueReminders([{ id: 'z', time: '09:00', enabled: true, days: [] }], at(9,
 
 // ── 0.6.0：一次性 / 每年 ─────────────────────────────────────────────
 const on = (y, mo, d, h, mi) => new Date(y, mo - 1, d, h, mi);
-const once = await addReminder({ label: '明天九点开会', time: '09:00', date: '2026-12-25' });
-assert(once.date === '2026-12-25' && once.days === null, '一次性提醒存 date，不落 days');
-assert(dueReminders([once], on(2026, 12, 25, 9, 5)).length === 1, '12-25 09:05 一次性提醒应触发');
-assert(dueReminders([once], on(2026, 12, 26, 9, 5)).length === 0, '12-26 不再触发一次性提醒');
-assert(dueReminders([once], on(2026, 12, 25, 8, 0)).length === 0, '12-25 08:00 未到点不触发');
-assert(describeReminder(once).includes('2026-12-25 一次'), '一次性提醒的列表文案带日期');
+// 一次性提醒的日期必须相对「今天」动态生成，不能写死某天（跨过 2026-12-25 就会过期失败）
+const futureKey = (offsetDays) => {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + offsetDays);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+};
+const onceDate = futureKey(30);
+const [onceY, onceM, onceD] = onceDate.split('-').map(Number);
+const nextDay = new Date(onceY, onceM - 1, onceD + 1);
+const once = await addReminder({ label: '三十天后九点开会', time: '09:00', date: onceDate });
+assert(once.date === onceDate && once.days === null, '一次性提醒存 date，不落 days');
+assert(dueReminders([once], on(onceY, onceM, onceD, 9, 5)).length === 1, `${onceDate} 09:05 一次性提醒应触发`);
+assert(dueReminders([once], on(nextDay.getFullYear(), nextDay.getMonth() + 1, nextDay.getDate(), 9, 5)).length === 0, '次日不再触发一次性提醒');
+assert(dueReminders([once], on(onceY, onceM, onceD, 8, 0)).length === 0, `${onceDate} 08:00 未到点不触发`);
+assert(describeReminder(once).includes(`${onceDate} 一次`), '一次性提醒的列表文案带日期');
 
 const leapYearly = await addReminder({ label: '闰日纪念', time: '08:00', yearly: '02-29' });
 assert(dueReminders([leapYearly], on(2028, 2, 29, 8, 1)).length === 1, '闰年 02-29 当天触发');
@@ -100,7 +109,7 @@ assert(describeReminder(yearly).includes('每年 11-20'), '每年提醒的列表
 
 // 互斥 / 非法值必须报错，不能静默降级成"每天"
 let conflict = '';
-try { await addReminder({ label: 'x', time: '08:00', date: '2026-12-25', days: [1] }); } catch (e) { conflict = e.message; }
+try { await addReminder({ label: 'x', time: '08:00', date: onceDate, days: [1] }); } catch (e) { conflict = e.message; }
 assert(/不能同时/.test(conflict), 'date + days 同时传 → 报错');
 let badDate = '';
 try { await addReminder({ label: 'x', time: '08:00', date: '2026-02-30' }); } catch (e) { badDate = e.message; }

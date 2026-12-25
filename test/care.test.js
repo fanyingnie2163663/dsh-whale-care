@@ -330,5 +330,34 @@ const noRoboticTail = [brief, walker, tueNice, wedNice, satNice, lateNight, even
 );
 assert(noRoboticTail, '不再使用旧版机械模板收尾');
 
-  nodeAssert.equal(total(), 64, '断言总数 64')
+// ── Track C 回归：预警抑制不误判晴天 / 局部有雨不判确定 / 单日低温不说「明天变凉」 ──
+const redWindSuppressed = buildCareBrief(
+  { place: '合肥', now: { temp: 20, desc: '多云', wind: 76 }, days: [{ label: '今天', min: 15, max: 23, desc: '多云', rain: 0, wind: 76 }] },
+  { nickname: '阿宁', commute: 'bike' },
+  { now: new Date(2026, 10, 3, 9, 0), festival: false, suppressTopics: ['wind'] },
+);
+assert(!/晒晒太阳|天气难得舒服|天挺好/.test(closingOfText(redWindSuppressed)), '大风红警被抑制后，收尾绝不误判为好天气');
+
+const localRain = buildCareBrief(
+  { place: '合肥', now: { temp: 18, desc: '多云', humidity: 65 }, days: [{ label: '今天', min: 14, max: 22, desc: '局部有雨', rain: 10, wind: 10 }] },
+  { nickname: '阿宁' },
+  { now: new Date(2026, 10, 3, 9, 0), festival: false },
+);
+assert(localRain.includes('可能下雨') && !localRain.includes('今天有雨（10%）'), '「局部有雨」低概率渲染为「可能下雨」而非确定有雨');
+
+const singleDayColdNight = buildCareBrief(
+  { place: '合肥', now: { temp: 5, desc: '晴', humidity: 50 }, days: [{ label: '今天', min: 3, max: 8, desc: '晴', rain: 0, wind: 8 }] },
+  { nickname: '阿宁' },
+  { now: new Date(2026, 10, 3, 20, 0), festival: false },
+);
+assert(!/明早会冷|明天变凉|天冷下来/.test(closingOfText(singleDayColdNight)), '仅有单日低温且无明日降温数据时，晚间收尾不编造「明天变凉」');
+
+const singleDayColdNight2 = buildCareBrief(
+  { place: '合肥', now: { temp: 5, desc: '晴', humidity: 50 }, days: [{ label: '今天', min: 3, max: 8, desc: '晴', rain: 0, wind: 8 }] },
+  { nickname: '阿宁' },
+  { now: new Date(2026, 10, 4, 20, 0), festival: false },
+);
+assert(!/明早会冷|明天变凉|天冷下来/.test(closingOfText(singleDayColdNight2)), '相邻日期种子下同样不编造明日降温');
+
+  nodeAssert.equal(total(), 68, '断言总数 68')
 })

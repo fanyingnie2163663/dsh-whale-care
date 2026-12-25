@@ -1,6 +1,6 @@
 {
   "name": "dsh-whale-care",
-  "version": "0.9.3",
+  "version": "1.0.0",
   "description": "Personalized weather care for DeepSeek Harness: forecasts and AQI, clothing and umbrella advice, reminders, local weather alerts, mood trends and weather cards. Preferences stay local; no API key required.",
   "type": "module",
   "main": "lib/index.js",
@@ -63,12 +63,17 @@
   "license": "MIT",
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.2.1-0 <0.3.0"
+    "dsh": ">=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.2.1-0 <0.3.0 || >=0.3.0-0 <0.4.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.2.1-0 <0.3.0"
+    "@deepseek-ai/dsh-tools": ">=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.2.1-0 <0.3.0 || >=0.3.0-0 <0.4.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dsh": {
+    "kind": "plugin",
+    "capabilities": ["fs:read", "fs:write", "network:egress"],
     "bundle": {
       "patch": "./cordis.patch.yml"
     },

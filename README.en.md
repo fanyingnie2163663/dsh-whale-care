@@ -8,9 +8,9 @@
 <p align="center"><sub>dsh-whale-care · A personal weather-care plugin for DeepSeek Harness</sub></p>
 
 <p align="center">
-  <img alt="Version 0.9.3" src="https://img.shields.io/badge/version-0.9.3-2E5FD0?style=flat-square">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-2E5FD0?style=flat-square">
   <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
-  <img alt="Supports dsh 0.1.2 through 0.2.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.2.x-42618F?style=flat-square">
+  <img alt="Supports dsh 0.1.2 through 0.3.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.3.x-42618F?style=flat-square">
   <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
@@ -34,6 +34,17 @@
 Forecasts, air quality, reminders, and mood logs, turned into advice shaped by the user’s habits. **Free, no API key, no account** — preferences, reminders, and mood entries stay strictly on the local machine.
 
 > The plugin’s generated user-facing copy is currently in Chinese. This English README documents the full architecture, contracts, and behavior for readers and contributors.
+
+## Lightweight by Design
+
+Built for always-on bots and servers, so it stays deliberately small:
+
+- **Zero extra runtime third-party dependencies**: `package.json` has no `dependencies`; runtime relies only on Node.js built-ins and the host-provided `@deepseek-ai/dsh-tools` peer, bringing no transitive tree.
+- **No web UI, no background process**: no ports, no server, no standing background timers (only bounded per-request timeouts); everything lives behind the 9 tools and runs on demand from the host.
+- **Heavy modules load lazily**: card / weekly review / usage aggregation and non-active fallback weather sources are dynamically `import()`ed only when actually used, so text-only care never loads the rendering path.
+- **Concurrent requests are deduplicated**: identical in-flight weather requests collapse into a single upstream call and are cleaned up as soon as they settle — no standing cache.
+- **Minimal disk IO per query**: profile and context files are read once per tool call instead of repeatedly.
+- **Data stays on the machine**: preferences, reminders, mood entries, and cards all live under `$DSH_HOME/whale-weather/` — nothing uploaded, no telemetry.
 
 ## Showcase
 
@@ -85,7 +96,7 @@ For the same day and profile (Hefei · 2026-11-03 20:00 · feels the cold, bikes
 
 ### Install
 
-Requires Node.js `^22.19.0` or `>=24.0.0`, and DeepSeek Harness (`dsh`) `0.1.2-rc.1` through `0.2.x` (`0.3` is untested; the peer-dependency gate rejects incompatible versions).
+Requires Node.js `^22.19.0` or `>=24.0.0`, and DeepSeek Harness (`dsh`) `0.1.2-rc.1` through `0.3.x` (verified on `0.3.0-rc.4`; the version gate is `<0.4.0`, so hosts outside that range are rejected by `engines` and peer dependencies).
 
 ```bash
 dsh plugin --profile web add dsh-whale-care
@@ -265,11 +276,11 @@ Priority: `DSH_WEATHER_PROVIDER` env > `$DSH_HOME/whale-weather/config.json` > d
 {
   "provider": "wttr",
   "fallback": ["metno", "openmeteo"],
-  "customModule": "$DSH_HOME/whale-weather/providers/my-provider.mjs"
+  "customModule": "/absolute/path/to/dsh-home/whale-weather/providers/my-provider.mjs"
 }
 ```
 
-- **Custom module boundary**: `customModule` is verified via `realpath` to reside strictly inside `$DSH_HOME/whale-weather/providers/`, preventing arbitrary code execution from a writable config directory.
+- **Custom module path boundary**: `customModule` must be an explicit absolute path (`$DSH_HOME` is not expanded automatically) and is verified via `realpath` to reside strictly inside `$DSH_HOME/whale-weather/providers/`, preventing arbitrary path loading from a writable config directory. Because the module executes as trusted Node.js code with the host’s permissions, this directory check is **not a permission sandbox** — load only admin-trusted modules.
 - **Self-heal (`weather_source`)**:
   1. When weather tools report that all sources failed, call `weather_source(action="probe")` to test built-in sources concurrently (8s per source, no new third-party domains);
   2. Call `weather_source(action="set", order=["metno", "wttr", "openmeteo"])` using working sources and retry;
@@ -335,6 +346,7 @@ QQ_WEATHER_ALERT_ENABLED=false
 | --- | --- | --- |
 | Weather (primary) | [wttr.in](https://wttr.in) | City name or coordinates (when `lat`/`lon` are set) |
 | Weather (fallback) | [MET Norway](https://www.met.no/) | Latitude / longitude |
+| Weather (3rd fallback / 7-day weekly fill) | [api.open-meteo.com](https://open-meteo.com) | Latitude / longitude (only when primary/MET Norway fail or weekly card needs 7 days) |
 | Geocoding | [geocoding-api.open-meteo.com](https://open-meteo.com) | City name (skipped when coordinates are set) |
 | Air quality | [air-quality-api.open-meteo.com](https://open-meteo.com) | Latitude / longitude |
 
@@ -347,6 +359,7 @@ npm run check                               # TypeScript check + oxlint + offlin
 node scripts/demo.mjs                       # Detailed report (reads city from profile.json)
 node scripts/demo.mjs 合肥 care             # Caring output demo
 node scripts/render-readme-assets.mjs       # Re-render README screenshots and icon PNG
+node scripts/smoke-dsh.mjs --require-dsh    # Real-dsh smoke test in an isolated $DSH_HOME (install / tool registration / offline calls)
 ```
 
 ```text
@@ -356,7 +369,7 @@ lib/
   weather.js            wttr parser, WWO Chinese mappings & detailed formatter
   metno.js              MET Norway fallback: symbol mapping, 15-min cache, 7-day support
   openmeteo.js          Open-Meteo geocoding, 7-day forecast & daily max AQI
-  providers.js          Provider chain, timeouts, probing & sandboxed custom modules
+  providers.js          Provider chain, timeouts, in-flight dedupe, lazy loading, probing & directory-confined custom modules
   care.js               Care pipeline entry (sensors → judge → voice)
   engine/               3-layer care engine (sensors/weather|care|calendar → judge → voice)
   profile.js            User profile persistence, travel override & validation
@@ -371,8 +384,8 @@ lib/
   usage.js              Weekly token usage reader (snapshot + local ledger fallback)
   geo.js                Coordinate parsing & local geocoding cache
   store.js              Atomic JSON writes, corrupt-file quarantine & file locks
-scripts/                demo.mjs and render-readme-assets.mjs
-test/*.test.js          Offline node --test suites (21 files, including golden snapshots)
+scripts/                demo.mjs, render-readme-assets.mjs, and smoke-dsh.mjs (real-dsh smoke test)
+test/*.test.js          Offline node --test suites (including golden snapshots)
 ```
 
 <details>
@@ -382,7 +395,7 @@ test/*.test.js          Offline node --test suites (21 files, including golden s
 - [x] Caring phrasing + local profile (nickname, cold/heat, commute, umbrella, notes, travel city, coordinates)
 - [x] Unified reminder engine (daily / weekday / one-off / yearly + 5 weather triggers + 2h catch-up)
 - [x] Local severe-weather alerts (8 types, yellow/orange/red, daily dedupe)
-- [x] Source self-heal (`weather_source` probe / switch / reset + sandboxed custom module)
+- [x] Source self-heal (`weather_source` probe / switch / reset + directory-confined custom modules)
 - [x] SVG daily weather card & weekly review card (day/night, dark/light, mood trend, token usage)
 - [x] Mood log & multi-day trend (`weather_mood`)
 - [x] Optional host impression snapshot & `qq-bridge` compatibility
