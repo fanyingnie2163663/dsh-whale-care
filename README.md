@@ -8,7 +8,7 @@
 <p align="center"><sub>dsh-whale-care · DeepSeek Harness 个人天气关心插件</sub></p>
 
 <p align="center">
-  <img alt="版本 1.0.0" src="https://img.shields.io/badge/version-1.0.0-2E5FD0?style=flat-square">
+  <img alt="版本 1.0.1" src="https://img.shields.io/badge/version-1.0.1-2E5FD0?style=flat-square">
   <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
   <img alt="支持 dsh 0.1.2 至 0.3.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.3.x-42618F?style=flat-square">
   <img alt="免费，无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">
@@ -129,6 +129,8 @@ dsh plugin --profile web add github:fanyingnie2163663/dsh-whale-care
 这周哪天最冷？
 ```
 
+- **主动渐进了解，不用一次填表**：初次聊天气时，AI 会先查一次本地档案与外部印象线索，只对真正缺少的偏好结合当下天气顺口轻问 1～2 项（如降温问怕不怕冷、下雨问出行与带伞），你随口答了它就自动记下，不甩问卷也不重复打听。
+- **发地图坐标，精准到区 / 镇**：如果住在具体区县、郊区或小地名查不准，直接从高德 / 百度 / 腾讯 / Google 地图长按复制经纬度（如 `31.8639,117.2808`）发给它记住即可；查不到小地名或需要更准定位时，AI 也会主动教你这样发。
 - **城市由你设置**：未设置城市时会明确提示需要设置城市或坐标，不会偷偷套用默认城市；临时问别的城市直接说「上海今天要带伞吗」。
 - **出差临时切换**：设置 `travelCity` 和 `travelUntil`（默认 3 天），到期自动回到默认城市；出差期间临时按出差城市名解析，不会误用家里的自定义坐标。
 - **每日一条关心**：通过 `dailyCare` 开关和 `careTime`（`HH:MM`）指定时刻；不设固定时间则交由宿主按作息窗口决定。

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.1] - 2026-12-26
+
+### Added
+- **渐进式主动关心引导**：`weather_profile(action="get" / "set")` 返回结果新增「待了解」精简清单（基于已合并外部印象后的视图，仅列出尚未了解的偏好，核心偏好齐备后自动隐藏；出差期间按常住城市判断且不诱导覆写家里坐标），并在 `weather_profile` / `weather_care` / `care_brief` 工具描述中指导 AI 结合天气顺口轻问 1～2 项、切忌一次盘问。
+- **精确坐标主动引导**：在 `weather_profile`、`weather_care`、`weather` 的工具描述及未设城市报错提示中，补充引导 AI 在遇具体区/县/镇或定位不准时，主动教用户从地图 App 复制经纬度并通过 `patch.location` 保存。
+
+### Changed
+- 双语 `README.md` / `README.en.md` 将「主动渐进了解」与「发地图坐标精准定位」提至「快速开始」显眼位置，并同步 `lib/metno.js` UA 与版本号至 `1.0.1`。
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

@@ -1,6 +1,6 @@
 {
   "name": "dsh-whale-care",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Personalized weather care for DeepSeek Harness: forecasts and AQI, clothing and umbrella advice, reminders, local weather alerts, mood trends and weather cards. Preferences stay local; no API key required.",
   "type": "module",
   "main": "lib/index.js",

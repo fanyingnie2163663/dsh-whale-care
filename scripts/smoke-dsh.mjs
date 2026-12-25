@@ -137,7 +137,7 @@ async function runSmoke() {
       tail(add.stdout + add.stderr, 2000),
     );
   }
-  record('DSH 接受 dsh-whale-care 1.0.0 tarball（manifest / engines / peerDependencies）', true);
+  record('DSH 接受 ' + repoPack.filename + '（manifest / engines / peerDependencies）', true);
 
   step('4/6 dsh --profile ' + PROFILE + ' --dump-config 校验 whale-care 生效');
   const dump = await runCommand(descriptor, ['--profile', PROFILE, '--dump-config'], {

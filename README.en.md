@@ -8,7 +8,7 @@
 <p align="center"><sub>dsh-whale-care · A personal weather-care plugin for DeepSeek Harness</sub></p>
 
 <p align="center">
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-2E5FD0?style=flat-square">
+  <img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-2E5FD0?style=flat-square">
   <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
   <img alt="Supports dsh 0.1.2 through 0.3.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.3.x-42618F?style=flat-square">
   <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">
@@ -131,6 +131,8 @@ What should I wear tomorrow?
 Which day this week is coldest?
 ```
 
+- **Learns your habits naturally (no upfront questionnaire)**: on first use, the agent reads your local profile together with any external impression hints, sees what is still missing, and asks 1–2 weather-relevant follow-ups naturally in chat (e.g., cold sensitivity on a cold snap, commute/umbrella habits on a rainy day) and saves answers as you go.
+- **Pinpoint location with map coordinates**: for districts, suburbs, or small towns that global city lookups miss, copy coordinates from Amap / Baidu / Tencent / Google Maps (e.g. `31.8639,117.2808`) and send them directly; the agent will also proactively guide you to share coordinates when needed.
 - **City belongs to the user**: without a configured city or coordinates, the plugin states it cannot decide rather than silently guessing a default city. One-off city queries work inline (“Umbrella in Shanghai today?”).
 - **Travel without overwriting home**: `travelCity` and `travelUntil` (defaults to 3 days) temporarily override the city and auto-revert when expired, temporarily resolving by city name instead of using home coordinates.
 - **Optional morning care**: configure `dailyCare` and optionally `careTime` (`HH:MM`); if `careTime` is unset, the host scheduler uses its routine window.

@@ -3,7 +3,7 @@ import nodeAssert from 'node:assert/strict'
 import { makeChecker } from './harness.js'
 
 // 离线单测：偏好档案的字段校验（重点是每天关心开关 dailyCare 和发送时间 careTime）。
-import { sanitizeProfile, describeProfile } from '../lib/profile.js';
+import { sanitizeProfile, describeProfile, missingProfileLine } from '../lib/profile.js';
 
 const { ok: assert, total } = makeChecker()
 
@@ -34,5 +34,25 @@ assert(descTime.includes('天气关心时间 06:50'), '设置时间时 describeP
 const descDefault = describeProfile({ nickname: '老爹' });
 assert(!descDefault.includes('每天天气关心'), '默认（开）时不啰嗦');
 
-  nodeAssert.equal(total(), 14, '断言总数 14')
+// 渐进主动关心：待了解偏好提示
+const emptyMissing = missingProfileLine({});
+assert(typeof emptyMissing === 'string' && emptyMissing.includes('常住城市') && emptyMissing.includes('切忌一次像填表一样盘问'), '空档案给出待了解清单与克制追问提醒');
+const cityOnlyMissing = missingProfileLine({ city: '合肥', nickname: '阿宁' });
+assert(typeof cityOnlyMissing === 'string' && !cityOnlyMissing.includes('常住城市') && cityOnlyMissing.includes('精确坐标') && !cityOnlyMissing.includes('称呼'), '已设城市与称呼不再重复列为缺失，并提示可选精确坐标');
+const coreFullMissing = missingProfileLine({
+  city: '合肥', nickname: '阿宁', commute: 'bike', coldSensitive: false, hasUmbrella: true,
+});
+assert(coreFullMissing === null, '核心偏好全齐（含 coldSensitive=false）即自动隐藏，不用可选项反复打扰');
+const travelNoHome = missingProfileLine(
+  { city: '上海', travelCity: '上海', travelUntil: '2099-12-31', nickname: '阿宁' },
+  new Date(2026, 11, 26),
+);
+assert(typeof travelNoHome === 'string' && travelNoHome.includes('常住城市') && !travelNoHome.includes('精确坐标'), '出差期间无默认城市时提示常住城市，且绝不引导设坐标以免覆盖家里坐标');
+const travelWithHome = missingProfileLine(
+  { city: '上海', defaultCity: '合肥', travelCity: '上海', travelUntil: '2099-12-31', nickname: '阿宁' },
+  new Date(2026, 11, 26),
+);
+assert(typeof travelWithHome === 'string' && !travelWithHome.includes('常住城市') && !travelWithHome.includes('精确坐标'), '出差期间已有常住城市时不重复要城市、也不诱导覆盖家里坐标');
+
+  nodeAssert.equal(total(), 19, '断言总数 19')
 })
