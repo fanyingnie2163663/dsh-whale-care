@@ -8,9 +8,9 @@
 <p align="center"><sub>dsh-whale-care · A personal weather-care plugin for DeepSeek Harness</sub></p>
 
 <p align="center">
-  <img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-2E5FD0?style=flat-square">
+  <img alt="Version 1.0.2" src="https://img.shields.io/badge/version-1.0.2-2E5FD0?style=flat-square">
   <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
-  <img alt="Supports dsh 0.1.2 through 0.3.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.3.x-42618F?style=flat-square">
+  <img alt="Supports dsh 0.1.2 through 0.4.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.4.x-42618F?style=flat-square">
   <img alt="Free, no API key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
@@ -96,7 +96,7 @@ For the same day and profile (Hefei · 2026-11-03 20:00 · feels the cold, bikes
 
 ### Install
 
-Requires Node.js `^22.19.0` or `>=24.0.0`, and DeepSeek Harness (`dsh`) `0.1.2-rc.1` through `0.3.x` (verified on `0.3.0-rc.4`; the version gate is `<0.4.0`, so hosts outside that range are rejected by `engines` and peer dependencies).
+Requires Node.js `^22.19.0` or `>=24.0.0`, and DeepSeek Harness (`dsh`) `0.1.2-rc.1` through `0.4.x` (verified on `0.4.0-rc.1`; the version gate is `<0.5.0-0`, so hosts outside that range are rejected by `engines` and peer dependencies).
 
 ```bash
 dsh plugin --profile web add dsh-whale-care

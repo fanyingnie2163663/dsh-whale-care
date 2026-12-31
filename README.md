@@ -8,9 +8,9 @@
 <p align="center"><sub>dsh-whale-care · DeepSeek Harness 个人天气关心插件</sub></p>
 
 <p align="center">
-  <img alt="版本 1.0.1" src="https://img.shields.io/badge/version-1.0.1-2E5FD0?style=flat-square">
+  <img alt="版本 1.0.2" src="https://img.shields.io/badge/version-1.0.2-2E5FD0?style=flat-square">
   <img alt="Node.js >=22.19" src="https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-3B6E5C?style=flat-square">
-  <img alt="支持 dsh 0.1.2 至 0.3.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.3.x-42618F?style=flat-square">
+  <img alt="支持 dsh 0.1.2 至 0.4.x" src="https://img.shields.io/badge/dsh-0.1.2_~_0.4.x-42618F?style=flat-square">
   <img alt="免费，无需 API Key" src="https://img.shields.io/badge/free-no_API_key-C43A5C?style=flat-square">
   <img alt="MIT 许可" src="https://img.shields.io/badge/license-MIT-5C7086?style=flat-square">
 </p>
@@ -94,7 +94,7 @@
 
 ### 安装
 
-要求：Node.js `^22.19.0` 或 `>=24.0.0`；DeepSeek Harness（`dsh`）`0.1.2-rc.1` ～ `0.3.x`（已在 `0.3.0-rc.4` 实测验证；版本门禁为 `<0.4.0`，超出该范围的宿主会被 `engines` 与 peer 依赖拦下）。
+要求：Node.js `^22.19.0` 或 `>=24.0.0`；DeepSeek Harness（`dsh`）`0.1.2-rc.1` ～ `0.4.x`（已在 `0.4.0-rc.1` 实测验证；版本门禁为 `<0.5.0-0`，超出该范围的宿主会被 `engines` 与 peer 依赖拦下）。
 
 ```bash
 dsh plugin --profile web add dsh-whale-care

@@ -118,11 +118,16 @@ async function runSmoke() {
   record('npm pack -> ' + repoPack.filename, true, repoPack.files.length + ' files');
   const forbidden = repoPack.files.filter((file) => (
     file.startsWith('docs/') || file.startsWith('test/') || file.startsWith('notes/') ||
-    file === 'scripts/smoke-dsh.mjs' || file.endsWith('/smoke-dsh.mjs')
+    file === 'scripts/smoke-dsh.mjs' || file.endsWith('/smoke-dsh.mjs') ||
+    /^assets\/screenshot-[^/]+\.png$/i.test(file)
   ));
-  record('打包白名单不含 docs/ test/ notes/ scripts/smoke-dsh.mjs', forbidden.length === 0, forbidden.join(', '));
+  record('打包白名单不含 docs/ test/ notes/ scripts/smoke-dsh.mjs 与 assets/screenshot-*.png', forbidden.length === 0, forbidden.join(', '));
   if (forbidden.length) throw new SmokeFailure('tarball 包含禁止发布的文件：' + forbidden.join(', '));
-  const required = ['package.json', 'lib/index.js', 'scripts/demo.mjs', 'cordis.patch.yml', 'README.md', 'README.en.md', 'LICENSE'];
+  const localeFiles = ['locale/en.json', 'locale/zh.json'];
+  const missingLocale = localeFiles.filter((file) => !repoPack.files.includes(file));
+  record('打包包含双语元数据 locale/en.json、locale/zh.json', missingLocale.length === 0, missingLocale.length ? '缺失 ' + missingLocale.join(', ') : localeFiles.join(', '));
+  if (missingLocale.length) throw new SmokeFailure('tarball 缺少 locale 元数据：' + missingLocale.join(', '));
+  const required = ['package.json', 'lib/index.js', 'scripts/demo.mjs', 'cordis.patch.yml', 'assets/icon.svg', 'README.md', 'README.en.md', 'LICENSE'];
   const missing = required.filter((file) => !repoPack.files.includes(file));
   record('打包包含全部必需文件', missing.length === 0, missing.length ? '缺失 ' + missing.join(', ') : required.length + ' 项');
   if (missing.length) throw new SmokeFailure('tarball 缺少必需文件：' + missing.join(', '));
@@ -138,6 +143,11 @@ async function runSmoke() {
     );
   }
   record('DSH 接受 ' + repoPack.filename + '（manifest / engines / peerDependencies）', true);
+  const addOutput = String(add.stdout || '') + '\n' + String(add.stderr || '');
+  const addOutputPlain = addOutput.replace(/\u001b\[[0-9;]*m/g, '');
+  const peerWarning = /Issues with peer dependencies found/i.test(addOutputPlain);
+  record('dsh plugin add 输出无 Issues with peer dependencies found 告警', !peerWarning, peerWarning ? '检测到 peer 依赖告警' : 'clean');
+  if (peerWarning) throw new SmokeFailure('dsh plugin add 输出包含 peer 依赖告警', tail(addOutputPlain, 1600));
 
   step('4/6 dsh --profile ' + PROFILE + ' --dump-config 校验 whale-care 生效');
   const dump = await runCommand(descriptor, ['--profile', PROFILE, '--dump-config'], {
@@ -168,7 +178,7 @@ async function runSmoke() {
 
   const runnerPath = join(state.tempRoot, 'runner.mjs');
   const entryPath = join(installedDir, 'lib', 'index.js');
-  writeFileSync(runnerPath, buildRunner(entryPath));
+  writeFileSync(runnerPath, buildRunner(entryPath, installedDir));
   const runnerDescriptor = {
     label: (descriptor.env && descriptor.env.ELECTRON_RUN_AS_NODE === '1')
       ? descriptor.command + ' (electron-as-node) runner'
@@ -205,6 +215,98 @@ async function runSmoke() {
   const hostVersionOk = typeof payload.toolsVersion === 'string' && /^\d+\.\d+\.\d+/.test(payload.toolsVersion);
   record('使用宿主实装 @deepseek-ai/dsh-tools 执行 apply(mockCtx)', hostVersionOk, String(payload.toolsVersion));
   if (!hostVersionOk) throw new SmokeFailure('未能获取宿主 @deepseek-ai/dsh-tools 版本：' + String(payload.toolsVersion));
+
+  const hostModules = payload.hostModules || {};
+  const capabilities = payload.capabilities || {};
+  const hostCapable = (() => {
+    const versionMatch = /^(\d+)\.(\d+)\.(\d+)/.exec(String(payload.toolsVersion || ''));
+    if (!versionMatch) return false;
+    return Number(versionMatch[1]) > 0 || Number(versionMatch[2]) >= 4;
+  })();
+  if (hostCapable) {
+    const hostRows = Array.isArray(payload.hostModes) ? payload.hostModes : [];
+    const badHosts = hostRows.filter((row) => row.host !== 'independent');
+    const hostOk = hostRows.length === EXPECTED_TOOLS.length && badHosts.length === 0;
+    record('9 个工具均声明 host === "independent"', hostOk, hostOk ? '9/9' : JSON.stringify(hostRows).slice(0, 300));
+    if (!hostOk) throw new SmokeFailure('工具 host 声明不符：' + JSON.stringify(hostRows));
+  } else {
+    log('  SKIP 工具 host 声明确认（宿主 dsh-tools ' + String(payload.toolsVersion) + ' 尚未提供 ToolDefinition.host）');
+  }
+
+  if (hostModules.registryPtc) {
+    if (payload.registryPtcError) throw new SmokeFailure('导入宿主 @deepseek-ai/dsh-tool-registry-ptc 失败：' + tail(String(payload.registryPtcError), 1200));
+    if (!capabilities.schemaProjection) {
+      log('  SKIP jsonSchemaToTs 投影校验（宿主 @deepseek-ai/dsh-tool-registry-ptc 无 jsonSchemaToTs 导出）');
+    } else {
+      const rows = Array.isArray(payload.schemaProjection) ? payload.schemaProjection : [];
+      const badRows = rows.filter((row) => !row.paramsOk || !row.outputOk || row.error);
+      const schemaOk = rows.length === EXPECTED_TOOLS.length && badRows.length === 0;
+      record('jsonSchemaToTs 校验 9 个工具 parameters 与 output.schema 投影有效', schemaOk, schemaOk ? '9/9' : JSON.stringify(badRows).slice(0, 400));
+      if (!schemaOk) throw new SmokeFailure('工具 schema 投影异常：' + JSON.stringify(rows));
+    }
+  } else {
+    log('  SKIP jsonSchemaToTs 投影校验（宿主无 @deepseek-ai/dsh-tool-registry-ptc）');
+  }
+
+  if (hostModules.appBoot) {
+    if (payload.appBootError) throw new SmokeFailure('导入宿主 @deepseek-ai/dsh-app-boot 失败：' + tail(String(payload.appBootError), 1200));
+    if (!capabilities.compat) {
+      log('  SKIP evaluatePluginCompatibility 校验（宿主 @deepseek-ai/dsh-app-boot 无该导出）');
+    } else {
+      const compat = payload.compat || {};
+      const runtimeVersion = compat.runtime && typeof compat.runtime.version === 'string' ? compat.runtime.version : '';
+      const compatOk = Boolean(compat.runtime && compat.runtime.compatible === true
+        && compat.v040 && compat.v040.compatible === true
+        && compat.v041alpha && compat.v041alpha.compatible === true
+        && compat.v050rc && compat.v050rc.compatible === false
+        && compat.v050 && compat.v050.compatible === false);
+      record('evaluatePluginCompatibility 实测：当前 runtime/' + runtimeVersion + '、0.4.0、0.4.1-alpha.1 通过，0.5.0-rc.1、0.5.0 拒绝', compatOk, compatOk ? '' : JSON.stringify(compat).slice(0, 400));
+      if (!compatOk) throw new SmokeFailure('evaluatePluginCompatibility 结果不符：' + JSON.stringify(compat));
+    }
+    if (payload.pluginMetaError) throw new SmokeFailure('readPluginMeta 实测失败：' + tail(String(payload.pluginMetaError), 1200));
+    if (!capabilities.pluginMeta) {
+      log('  SKIP readPluginMeta 校验（宿主 @deepseek-ai/dsh-app-boot 无该导出）');
+    } else {
+      const meta = payload.pluginMeta;
+      const nonEmpty = (value, lang) => Boolean(value && typeof value === 'object' && typeof value[lang] === 'string' && value[lang].trim() !== '');
+      const iconPrefix = 'data:image/svg+xml;base64,';
+      const iconOk = Boolean(meta && typeof meta.icon === 'string' && meta.icon.startsWith(iconPrefix) && meta.icon.length > iconPrefix.length);
+      const metaOk = Boolean(meta && !meta.error
+        && nonEmpty(meta.title, 'en') && nonEmpty(meta.title, 'zh')
+        && nonEmpty(meta.description, 'en') && nonEmpty(meta.description, 'zh')
+        && iconOk);
+      const metaDetail = metaOk
+        ? 'title=' + meta.title.en + '/' + meta.title.zh + ', icon=' + meta.icon.length + 'b'
+        : JSON.stringify(meta ? { error: meta.error, title: meta.title, description: meta.description, icon: typeof meta.icon === 'string' ? meta.icon.slice(0, 40) : meta.icon } : meta).slice(0, 400);
+      record('readPluginMeta 返回无 error、en/zh title/description 与 base64 svg icon', metaOk, metaDetail);
+      if (!metaOk) throw new SmokeFailure('readPluginMeta 结果异常：' + metaDetail);
+    }
+  } else {
+    log('  SKIP app-boot 兼容预检与 readPluginMeta（宿主无 @deepseek-ai/dsh-app-boot）');
+  }
+
+  if (hostModules.pluginDetail) {
+    if (payload.pluginDetailError) throw new SmokeFailure('导入宿主 @deepseek-ai/dsh-plugin-detail 失败：' + tail(String(payload.pluginDetailError), 1200));
+    if (payload.documentsError) throw new SmokeFailure('readPackageDocument 实测失败：' + tail(String(payload.documentsError), 1200));
+    if (!capabilities.documents) {
+      log('  SKIP readPackageDocument 校验（宿主 @deepseek-ai/dsh-plugin-detail 无对应导出）');
+    } else {
+      const docs = payload.documents || {};
+      const zhOk = Boolean(docs.zh && docs.zh.origin === 'locale' && docs.zh.path === 'README.md' && docs.zh.length > 0);
+      const enOk = Boolean(docs.en && docs.en.origin === 'locale' && docs.en.path === 'README.en.md' && docs.en.length > 0);
+      const docsOk = zhOk && enOk;
+      record('readPackageDocument 在 zh-CN / en 下解析到 README.md / README.en.md', docsOk, docsOk ? 'zh-CN=' + docs.zh.path + ' / en=' + docs.en.path : JSON.stringify(docs).slice(0, 300));
+      if (!docsOk) throw new SmokeFailure('readPackageDocument 结果异常：' + JSON.stringify(docs));
+    }
+  } else {
+    log('  SKIP readPackageDocument 校验（宿主无 @deepseek-ai/dsh-plugin-detail）');
+  }
+
+  const cancel = payload.cancel || {};
+  const cancelEntryOk = (entry) => Boolean(entry && entry.rejected === true && !/cancel timeout/i.test(String(entry.message || '')) && Number(entry.ms) < 1500);
+  const cancelOk = cancelEntryOk(cancel.weather) && cancelEntryOk(cancel.sourceProbe) && cancel.fetchCalls === 0;
+  record('联网工具收到已取消 exec.signal 立即拒绝且不触发外网请求', cancelOk, cancelOk ? 'weather=' + cancel.weather.ms + 'ms probe=' + cancel.sourceProbe.ms + 'ms fetch=0' : JSON.stringify(cancel).slice(0, 400));
+  if (!cancelOk) throw new SmokeFailure('取消信号实测失败：' + JSON.stringify(cancel));
 
   step('6/6 清理临时环境');
   log('');
@@ -245,8 +347,9 @@ function resolveHostNodeModules(descriptor, cliPath) {
   return '';
 }
 
-function buildRunner(entryPath) {
+function buildRunner(entryPath, installedDir) {
   const entryUrl = JSON.stringify(pathToFileURL(entryPath).href);
+  const installedDirLiteral = JSON.stringify(installedDir);
   return `// 由 scripts/smoke-dsh.mjs 生成：在隔离 profile 中加载已安装包
 import { readFileSync, existsSync } from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -254,6 +357,26 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const hostRoot = process.env.DSH_SMOKE_HOST_NODE_MODULES || '';
 if (!hostRoot) throw new Error('缺少 DSH_SMOKE_HOST_NODE_MODULES');
+const installedDir = ${installedDirLiteral};
+function pickExport(value) {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const picked = pickExport(item);
+      if (picked) return picked;
+    }
+    return null;
+  }
+  if (value && typeof value === 'object') {
+    for (const key of ['default', 'import', 'node', 'require']) {
+      if (key in value) {
+        const picked = pickExport(value[key]);
+        if (picked) return picked;
+      }
+    }
+  }
+  return null;
+}
 function resolveHostBare(specifier) {
   if (!specifier.startsWith('@deepseek-ai/')) return null;
   const parts = specifier.split('/');
@@ -262,19 +385,33 @@ function resolveHostBare(specifier) {
   let pkg;
   try { pkg = JSON.parse(readFileSync(path.join(pkgDir, 'package.json'), 'utf8')); } catch { return null; }
   const sub = parts.slice(2).join('/');
-  let rel;
-  if (sub) {
-    rel = sub;
-  } else {
-    const rootExp = pkg.exports && (typeof pkg.exports === 'string'
-      ? pkg.exports
-      : (pkg.exports['.'] && (pkg.exports['.'].default || pkg.exports['.'].import || pkg.exports['.'].require)));
-    rel = rootExp || pkg.main || 'index.js';
+  const key = sub ? './' + sub : '.';
+  let rel = null;
+  const exportsField = pkg.exports;
+  if (typeof exportsField === 'string') {
+    rel = key === '.' ? exportsField : null;
+  } else if (exportsField && typeof exportsField === 'object') {
+    if (Object.prototype.hasOwnProperty.call(exportsField, key)) rel = pickExport(exportsField[key]);
+    if (!rel) {
+      for (const pattern of Object.keys(exportsField)) {
+        const star = pattern.indexOf('*');
+        if (star === -1) continue;
+        const prefix = pattern.slice(0, star);
+        const suffix = pattern.slice(star + 1);
+        if (!key.startsWith(prefix) || !key.endsWith(suffix)) continue;
+        const matched = key.slice(prefix.length, key.length - suffix.length);
+        const target = pickExport(exportsField[pattern]);
+        if (target) { rel = target.replaceAll('*', matched); break; }
+      }
+    }
   }
-  if (!rel) return null;
+  if (!rel) rel = sub || pkg.main || 'index.js';
   const candidate = path.resolve(pkgDir, rel);
   if (!existsSync(candidate)) return null;
   return pathToFileURL(candidate).href;
+}
+function hostPackageExists(name) {
+  try { return existsSync(path.join(hostRoot, ...('@deepseek-ai/' + name).split('/'), 'package.json')); } catch { return false; }
 }
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -299,14 +436,153 @@ try {
 } catch (error) {
   toolsVersion = 'unknown: ' + String(error && error.message || error);
 }
-process.stdout.write('SMOKE_RESULT ' + JSON.stringify({
+const installedPkg = JSON.parse(readFileSync(path.join(installedDir, 'package.json'), 'utf8'));
+const payload = {
   name: mod.name,
   inject: mod.inject,
   toolNames: registered.map((tool) => tool.name),
   profileText: profileOut && profileOut.text,
   sourceText: sourceOut && sourceOut.text,
   toolsVersion,
-}) + '\\n');
+  hostModes: registered.map((tool) => ({ name: tool.name, host: typeof tool.host === 'string' ? tool.host : null })),
+  capabilities: {},
+  hostModules: {
+    appBoot: hostPackageExists('dsh-app-boot'),
+    pluginDetail: hostPackageExists('dsh-plugin-detail'),
+    registryPtc: hostPackageExists('dsh-tool-registry-ptc'),
+  },
+};
+
+// 取消信号：已取消的 exec.signal 必须立即拒绝且不触发外网请求
+const originalFetch = globalThis.fetch;
+let fetchCalls = 0;
+globalThis.fetch = () => { fetchCalls += 1; throw new Error('smoke: unexpected network request'); };
+async function runCancelled(tool, args) {
+  const controller = new AbortController();
+  controller.abort(new Error('smoke cancelled'));
+  let timer;
+  const started = Date.now();
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('cancel timeout')), 2000);
+    if (typeof timer.unref === 'function') timer.unref();
+  });
+  try {
+    await Promise.race([tool.execute(args, { signal: controller.signal }), timeout]);
+    return { rejected: false, ms: Date.now() - started, message: '' };
+  } catch (error) {
+    return { rejected: true, ms: Date.now() - started, message: String(error && error.message || error) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+try {
+  const weatherCancel = await runCancelled(byName.get('weather'), { city: '合肥', days: 3 });
+  const sourceCancel = await runCancelled(sourceTool, { action: 'probe', city: '合肥' });
+  payload.cancel = { weather: weatherCancel, sourceProbe: sourceCancel, fetchCalls };
+  payload.capabilities.cancellation = true;
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
+// app-boot：兼容预检 + 插件元数据（0.4 专属导出；旧宿主缺导出时自动跳过）
+if (payload.hostModules.appBoot) {
+  try {
+    const appBoot = await import('@deepseek-ai/dsh-app-boot');
+    if (typeof appBoot.evaluatePluginCompatibility === 'function') {
+      const runtimeVersion = typeof appBoot.getDshRuntimeVersion === 'function' ? appBoot.getDshRuntimeVersion() : null;
+      const cases = {
+        runtime: runtimeVersion,
+        v040: '0.4.0',
+        v041alpha: '0.4.1-alpha.1',
+        v050rc: '0.5.0-rc.1',
+        v050: '0.5.0',
+      };
+      const compat = {};
+      for (const key of Object.keys(cases)) {
+        const version = cases[key];
+        if (!version) { compat[key] = { skipped: true }; continue; }
+        try {
+          const issue = appBoot.evaluatePluginCompatibility(installedPkg, {}, version);
+          compat[key] = { version, compatible: issue === undefined, issue: issue || null };
+        } catch (error) {
+          compat[key] = { version, error: String(error && error.message || error) };
+        }
+      }
+      payload.compat = compat;
+      payload.capabilities.compat = true;
+    }
+    if (typeof appBoot.readPluginMeta === 'function') {
+      try {
+        const parentURL = pathToFileURL(path.join(installedDir, 'package.json')).href;
+        const meta = appBoot.readPluginMeta('dsh-whale-care', parentURL);
+        payload.pluginMeta = meta || null;
+        payload.capabilities.pluginMeta = true;
+      } catch (error) {
+        payload.pluginMetaError = String(error && error.message || error);
+      }
+    }
+  } catch (error) {
+    payload.appBootError = String(error && error.stack || error);
+  }
+}
+
+// plugin-detail：zh-CN / en 文档选择（0.4 专属模块）
+if (payload.hostModules.pluginDetail) {
+  try {
+    const detail = await import('@deepseek-ai/dsh-plugin-detail');
+    if (typeof detail.readPackageDocument === 'function' && typeof detail.localFiles === 'function' && typeof detail.languageChain === 'function') {
+      try {
+        const files = detail.localFiles(installedDir, String(installedPkg.version || '0'));
+        const signal = AbortSignal.timeout(15000);
+        const maxBytes = 1024 * 1024;
+        const zhDoc = await detail.readPackageDocument(files, '', detail.languageChain('zh-CN'), maxBytes, signal);
+        const enDoc = await detail.readPackageDocument(files, '', detail.languageChain('en'), maxBytes, signal);
+        payload.documents = {
+          zh: zhDoc ? { origin: zhDoc.origin, path: zhDoc.path, length: zhDoc.markdown.length } : null,
+          en: enDoc ? { origin: enDoc.origin, path: enDoc.path, length: enDoc.markdown.length } : null,
+        };
+        payload.capabilities.documents = true;
+      } catch (error) {
+        payload.documentsError = String(error && error.message || error);
+      }
+    }
+  } catch (error) {
+    payload.pluginDetailError = String(error && error.stack || error);
+  }
+}
+
+// registry-ptc：工具 schema 投影（0.4 专属导出）
+if (payload.hostModules.registryPtc) {
+  try {
+    const registryPtc = await import('@deepseek-ai/dsh-tool-registry-ptc');
+    if (typeof registryPtc.jsonSchemaToTs === 'function') {
+      const rows = [];
+      for (const tool of registered) {
+        let paramsOk = false;
+        let outputOk = false;
+        let error = null;
+        try {
+          const paramsTs = registryPtc.jsonSchemaToTs(tool.parameters);
+          const outputSchema = tool.output && typeof tool.output === 'object'
+            ? (tool.output.schema !== undefined ? tool.output.schema : tool.output)
+            : null;
+          const outputTs = registryPtc.jsonSchemaToTs(outputSchema);
+          paramsOk = typeof paramsTs === 'string' && paramsTs.trim() !== '' && paramsTs.trim() !== 'unknown';
+          outputOk = typeof outputTs === 'string' && outputTs.trim() !== '' && outputTs.trim() !== 'unknown';
+        } catch (err) {
+          error = String(err && err.message || err);
+        }
+        rows.push({ name: tool.name, paramsOk, outputOk, error });
+      }
+      payload.schemaProjection = rows;
+      payload.capabilities.schemaProjection = true;
+    }
+  } catch (error) {
+    payload.registryPtcError = String(error && error.stack || error);
+  }
+}
+
+process.stdout.write('SMOKE_RESULT ' + JSON.stringify(payload) + '\\n');
 `;
 }
 

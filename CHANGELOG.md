@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.2] - 2027-01-01
+
+### Added
+- **DSH `0.4.x` 适配与双语元数据**：新增 `locale/zh.json`、`locale/en.json`（含 `meta.title`、`meta.description` 与分语言 `meta.detail`）及顶层 `icon` 声明，适配 DSH `0.4` 插件管理器与详情页展示；发布包保持轻量不打包 README 截图。
+- **远程执行主机与取消信号支持**：9 个工具统一声明 `host: 'independent'`（支持 DSH `0.4` SSH 远程执行主机模式），7 个联网工具与 `probeProviders` 透传 `exec?.signal` 以即时响应宿主取消/超时。
+- **兼容与取消回归测试**：新增 `test/plugin-compat.test.js`，覆盖 `host` 声明、清单/locale 元数据、semver 区间与取消信号（含 `weather_reminder` 取消时不误标已发）。
+
+### Changed
+- `engines.dsh` 与 `peerDependencies["@deepseek-ai/dsh-tools"]` 兼容范围扩展至 `0.1.2-rc.1` ～ `0.4.x`（上界 `<0.5.0-0`），并补充 `peerDependenciesMeta["@deepseek-ai/dsh-tools"].optional: true` 消除隔离 profile 安装时的缺失 peer 告警。
+- 升级 `scripts/smoke-dsh.mjs` 补齐 DSH `0.4` 专属校验（零 peer 告警、`evaluatePluginCompatibility` 兼容预检、`readPluginMeta`、`readPackageDocument`、PTC `jsonSchemaToTs` 投影与取消信号实测）。
+- 同步 `README.md`、`README.en.md` 兼容范围说明及 `lib/metno.js` UA 版本至 `1.0.2`。
+
 ## [1.0.1] - 2026-12-26
 
 ### Added

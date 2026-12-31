@@ -1,9 +1,10 @@
 {
   "name": "dsh-whale-care",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Personalized weather care for DeepSeek Harness: forecasts and AQI, clothing and umbrella advice, reminders, local weather alerts, mood trends and weather cards. Preferences stay local; no API key required.",
   "type": "module",
   "main": "lib/index.js",
+  "icon": "./assets/icon.svg",
   "exports": {
     "./care": "./lib/care.js",
     "./profile": "./lib/profile.js",
@@ -20,7 +21,8 @@
     "./festivals": "./lib/festivals.js",
     "./mood": "./lib/mood.js",
     "./card": "./lib/card.js",
-    "./icon": "./assets/icon.svg"
+    "./icon": "./assets/icon.svg",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "lib",
@@ -28,6 +30,7 @@
     "cordis.patch.yml",
     "assets/icon.svg",
     "assets/icon-180.png",
+    "locale/*.json",
     "README.md",
     "README.en.md",
     "LICENSE"
@@ -63,10 +66,15 @@
   "license": "MIT",
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.2.1-0 <0.3.0 || >=0.3.0-0 <0.4.0"
+    "dsh": ">=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.2.1-0 <0.3.0 || >=0.3.0-0 <0.4.0-0 || >=0.4.0-0 <0.5.0-0 || >=0.4.1-0 <0.5.0-0"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.2.1-0 <0.3.0 || >=0.3.0-0 <0.4.0"
+    "@deepseek-ai/dsh-tools": ">=0.1.2-rc.1 <0.2.0 || >=0.1.5-alpha.1 <0.2.0 || >=0.1.6-0 <0.2.0 || >=0.1.7-0 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.2.1-0 <0.3.0 || >=0.3.0-0 <0.4.0-0 || >=0.4.0-0 <0.5.0-0 || >=0.4.1-0 <0.5.0-0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "access": "public"
